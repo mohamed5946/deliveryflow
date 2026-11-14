@@ -106,9 +106,20 @@ void main() {
 
     // Current week: today (working plan, nothing recorded) is still
     // "not started" — the day-off chip must not claim it yet.
+    // The rows live in a viewport-sized ListView whose children are
+    // created on demand: on Saturday today is the last row, below
+    // the fold, so its element is not built until scrolled into
+    // view — scroll first, exactly as a real user would.
+    await tester.scrollUntilVisible(find.text('لم يبدأ'), 200);
     expect(find.text('لم يبدأ'), findsWidgets);
 
-    // Go to the previous week: every day is in the past.
+    // Go to the previous week: every day is in the past. The scroll
+    // above pushed the week navigator out of the built viewport, so
+    // scroll it back into view first.
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.chevron_left_rounded),
+      -200,
+    );
     await tester.tap(find.byIcon(Icons.chevron_left_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

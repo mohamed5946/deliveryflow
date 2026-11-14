@@ -212,6 +212,13 @@ class CloudLiveSync {
     } catch (e) {
       _emitFailure('upload', e);
     }
+    // 1b. v27.39 old-week purge (at most once a day): the signed-in
+    // driver's expired weeks' detail docs leave Firestore. Runs
+    // here, inside the app-open sync — never in the background, no
+    // WorkManager. Best-effort housekeeping: a failure is logged
+    // to the diagnostics log only and never blocks the sync.
+    await _purgeOldWeeks();
+    if (_stopped) return;
     // 2. Reconcile: local days newer than cloud upload now.
     await _reconcileLocalDays(account);
     if (_stopped) return;
@@ -270,6 +277,54 @@ class CloudLiveSync {
     _pendingUploadDays.clear();
     _lastFailureBySource.clear();
     _log?.info(AppLogCategory.system, 'Live sync: detached');
+  }
+
+  /// v27.39 old-week purge — deletes the signed-in driver's expired
+  /// weeks' detail docs (day summaries + order records) from
+  /// Firestore, at most once a day. Runs only on the signed-in
+  /// user's OWN data (the backend method takes no uid — it uses the
+  /// session's uid — so a manager's purge can never touch another
+  /// driver's docs). Week rollups are kept (the rules deny client
+  /// deletes on them — see [OldWeekPurgeResult.rollupsSkipped]) and
+  /// adjustments are never touched. The timestamp is persisted only
+  /// on success, so a failed run retries on the next app open.
+  /// Never throws.
+  Future<void> _purgeOldWeeks() async {
+    final account = _account;
+    if (account == null) return;
+    const throttle = Duration(hours: 24);
+    final settings = _db.settings;
+    final nowMillis = DateTime.now().millisecondsSinceEpoch;
+    final lastPurge = settings.lastOldWeekPurgeMillis;
+    if (lastPurge > 0 && nowMillis - lastPurge < throttle.inMilliseconds) {
+      return;
+    }
+    try {
+      final result = await _backend.purgeOwnExpiredWeekDetails();
+      settings.lastOldWeekPurgeMillis = nowMillis;
+      await _db.saveSettings(settings);
+      if (result.weeksPurged > 0) {
+        _log?.info(
+          AppLogCategory.system,
+          'Old-week purge: ${result.weeksPurged} week(s) purged, '
+          '${result.detailDeletesIssued} detail deletes issued '
+          '(summaries+orders); ${result.rollupsSkipped} week rollup(s) '
+          'kept (rules deny client deletes — needs separate approval); '
+          'adjustments kept',
+        );
+      } else {
+        _log?.info(
+          AppLogCategory.system,
+          'Old-week purge: nothing expired to delete',
+        );
+      }
+    } catch (e) {
+      _log?.error(
+        AppLogCategory.system,
+        'Old-week purge failed (will retry on next app open)',
+        detail: e.toString(),
+      );
+    }
   }
 
   /// App returned to foreground: retry anything queued (the

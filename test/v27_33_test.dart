@@ -601,6 +601,32 @@ class FakeCloudBackend implements CloudBackend {
   }
 
   @override
+  Future<void> updateLiveLocation({
+    required double lat,
+    required double lng,
+  }) async {
+    final me = _current;
+    if (me == null) throw const CloudDenied('not signed in');
+    _requireUsableAccount();
+    // The fake models no Firestore: the write is accepted and
+    // discarded. The interface contract (signed-in only) is what
+    // the fake enforces.
+  }
+
+  @override
+  Future<OldWeekPurgeResult> purgeOwnExpiredWeekDetails() async {
+    final me = _current;
+    if (me == null) throw const CloudDenied('not signed in');
+    _requireUsableAccount();
+    // The fake models no Firestore: nothing to purge.
+    return const OldWeekPurgeResult(
+      weeksPurged: 0,
+      detailDeletesIssued: 0,
+      rollupsSkipped: 0,
+    );
+  }
+
+  @override
   Future<void> updatePayoutPrefs({
     required CloudPayoutMethod method,
     required String number,

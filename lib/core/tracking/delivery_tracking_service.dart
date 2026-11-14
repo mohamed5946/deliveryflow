@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../cloud/cloud_backend.dart';
+import '../cloud/cloud_providers.dart';
 import '../database/database_service.dart';
 import '../database/models.dart';
 import '../logging/app_log_service.dart';
@@ -14,6 +16,32 @@ import '../providers.dart';
 import 'mart_learner.dart';
 import 'route_snap_service.dart';
 import 'tracking_task_handler.dart';
+
+/// v27.39 live location — decides whether the driver's current
+/// position should be written to Firestore now. Pure (no backend),
+/// so it is unit-testable:
+/// - the first write of a session always goes through;
+/// - afterwards at most one write per [minInterval] (30s), and only
+///   when the driver moved at least [minDistanceM] (50m) since the
+///   last written position — a stationary driver writes once and
+///   then stays quiet instead of spamming Firestore every 30s.
+bool shouldWriteLiveLocation({
+  required DateTime? lastWriteAt,
+  required double? lastLat,
+  required double? lastLng,
+  required double lat,
+  required double lng,
+  required DateTime now,
+  Duration minInterval = const Duration(seconds: 30),
+  double minDistanceM = 50,
+}) {
+  if (lastWriteAt == null || lastLat == null || lastLng == null) {
+    return true;
+  }
+  if (now.difference(lastWriteAt) < minInterval) return false;
+  final movedM = Geolocator.distanceBetween(lastLat, lastLng, lat, lng);
+  return movedM >= minDistanceM;
+}
 
 /// Which leg of the delivery is being tracked.
 enum TrackingSegment { outgoing, returning }
@@ -76,9 +104,11 @@ class DeliveryTrackingService {
     UserSettings Function()? readSettings,
     Future<void> Function(UserSettings Function(UserSettings) apply)?
         updateSettings,
+    CloudBackend Function()? readCloudBackend,
   })  : _log = log,
         _readSettings = readSettings,
-        _updateSettings = updateSettings {
+        _updateSettings = updateSettings,
+        _readCloudBackend = readCloudBackend {
     // Listen for live updates from the background isolate.
     FlutterForegroundTask.addTaskDataCallback(_onBackgroundData);
   }
@@ -87,6 +117,12 @@ class DeliveryTrackingService {
 
   /// v27.2: optional diagnostics log (null in tests — no-ops).
   final AppLogService? _log;
+
+  /// v27.39: optional cloud backend for the live-location write
+  /// (manager map). Null in tests — the write is then skipped.
+  /// Read through a closure (like [_readSettings]) so the provider
+  /// never rebuilds this service when the backend changes.
+  final CloudBackend Function()? _readCloudBackend;
 
   /// v27.8: settings access for the learned mart location. Reads go
   /// through the SettingsNotifier's live state and writes through its
@@ -115,6 +151,15 @@ class DeliveryTrackingService {
   /// Arrival events from the progress file already mirrored into the
   /// diagnostics log by this service instance ('type|leg|at' keys).
   final Set<String> _mirroredArrivalEvents = {};
+
+  /// v27.39 live location — throttle state for the periodic Firestore
+  /// write of the driver's current position (manager map). Reset per
+  /// tracking session in [_startBackgroundTracking].
+  DateTime? _lastLiveLocationWriteAt;
+  double? _lastLiveLocationLat;
+  double? _lastLiveLocationLng;
+  DateTime? _lastLiveLocationErrorAt;
+  bool _liveLocationFirstSuccessLogged = false;
 
   bool get isTracking => _trackingOrderId != null;
 
@@ -271,6 +316,13 @@ class DeliveryTrackingService {
     _segment = segment;
     _segmentStart = DateTime.now();
 
+    // v27.39: fresh live-location throttle per tracking session, so a
+    // new leg writes its position promptly.
+    _lastLiveLocationWriteAt = null;
+    _lastLiveLocationLat = null;
+    _lastLiveLocationLng = null;
+    _liveLocationFirstSuccessLogged = false;
+
     // Throttled UI ticks for elapsed-time display.
     _uiTimer?.cancel();
     _uiTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -297,10 +349,80 @@ class DeliveryTrackingService {
     // message was missed (e.g. main isolate was briefly dead).
     if (progress != null) {
       _mirrorArrivalEvents(progress);
+      // v27.39 live location: the progress file's last route point
+      // is the driver's current position — write it to Firestore
+      // (throttled) so the manager map can show him.
+      final latList = progress['lat'] as List?;
+      final lngList = progress['lng'] as List?;
+      if (latList != null &&
+          lngList != null &&
+          latList.isNotEmpty &&
+          lngList.isNotEmpty) {
+        unawaited(
+          _maybeWriteLiveLocation(
+            (latList.last as num).toDouble(),
+            (lngList.last as num).toDouble(),
+          ),
+        );
+      }
       final frozen = progress['finalizedLegs'];
       final dateKey = _trackingDateKey;
       if (frozen is Map && frozen.isNotEmpty && dateKey != null) {
         unawaited(processAutoArrivals(dateKey: dateKey, entryId: orderId));
+      }
+    }
+  }
+
+  /// v27.39 live location — throttled write of the driver's current
+  /// position to his own profile doc, so the manager map can show
+  /// him. Best-effort and never throws: a failed write must never
+  /// break tracking. Runs only while the main isolate is alive (app
+  /// open / foreground service attached); when the app was swiped
+  /// away the background isolate keeps tracking locally and the next
+  /// write happens when the app is reopened and the session is
+  /// recovered ([recoverTracking] restarts the tick that calls this).
+  Future<void> _maybeWriteLiveLocation(double lat, double lng) async {
+    final backend = _readCloudBackend?.call();
+    if (backend == null) return;
+    if (backend.currentAccount == null) return;
+    final now = DateTime.now();
+    if (!shouldWriteLiveLocation(
+      lastWriteAt: _lastLiveLocationWriteAt,
+      lastLat: _lastLiveLocationLat,
+      lastLng: _lastLiveLocationLng,
+      lat: lat,
+      lng: lng,
+      now: now,
+    )) {
+      return;
+    }
+    try {
+      await backend.updateLiveLocation(lat: lat, lng: lng);
+      _lastLiveLocationWriteAt = now;
+      _lastLiveLocationLat = lat;
+      _lastLiveLocationLng = lng;
+      _lastLiveLocationErrorAt = null;
+      if (!_liveLocationFirstSuccessLogged) {
+        _liveLocationFirstSuccessLogged = true;
+        _log?.info(
+          AppLogCategory.tracking,
+          'Live location sharing started (manager map)',
+        );
+      }
+    } catch (e) {
+      // Throttled failure logging: the same failure every 30s would
+      // flood the diagnostics log — one entry per 10 minutes keeps
+      // the signal without the noise.
+      final lastError = _lastLiveLocationErrorAt;
+      if (lastError == null ||
+          now.difference(lastError) >= const Duration(minutes: 10)) {
+        _lastLiveLocationErrorAt = now;
+        _log?.warn(
+          AppLogCategory.tracking,
+          'Live location write failed — manager map shows the last '
+          'known position',
+          detail: e.toString(),
+        );
       }
     }
   }
@@ -1023,6 +1145,9 @@ final deliveryTrackingServiceProvider =
     readSettings: () => ref.read(settingsProvider),
     updateSettings: (apply) =>
         ref.read(settingsProvider.notifier).update(apply),
+    // v27.39: live-location write goes through the cloud backend
+    // (read lazily, so the service never rebuilds on backend change).
+    readCloudBackend: () => ref.read(cloudBackendProvider),
   );
   ref.onDispose(svc.dispose);
   return svc;

@@ -147,6 +147,11 @@ class UserSettings extends HiveObject {
   // migration already uploaded the device's local data (null = never
   // migrated). Additive only: old rows read null, so no wipe, and the
   // marker makes migration upload-once per account, never duplicated.
+  @HiveField(53)
+  int lastOldWeekPurgeMillis; // v27.39: epoch ms of the last
+  // successful old-week purge (0 = never). The purge runs at most
+  // once a day, so re-opening the app does not re-issue deletes for
+  // weeks that are already gone.
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
@@ -440,6 +445,7 @@ class UserSettings extends HiveObject {
     this.appLockEnabled = false,
     this.liquidGlassEnabled = true,
     this.cloudMigratedUid,
+    this.lastOldWeekPurgeMillis = 0,
   })  : flatBonusPeriodsJson = flatBonusPeriodsJson ?? '',
         distanceBonusPeriodsJson = distanceBonusPeriodsJson ?? '',
         readNotificationIds = readNotificationIds ?? [],
@@ -500,6 +506,7 @@ class UserSettings extends HiveObject {
         'appLockEnabled': appLockEnabled,
         'liquidGlassEnabled': liquidGlassEnabled,
         'cloudMigratedUid': cloudMigratedUid,
+        'lastOldWeekPurgeMillis': lastOldWeekPurgeMillis,
         'schemaVersion': kSchemaVersion,
       };
 
@@ -587,6 +594,8 @@ class UserSettings extends HiveObject {
         liquidGlassEnabled:
             (json['liquidGlassEnabled'] as bool?) ?? true,
         cloudMigratedUid: json['cloudMigratedUid'] as String?,
+        lastOldWeekPurgeMillis:
+            (json['lastOldWeekPurgeMillis'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -656,13 +665,14 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       appLockEnabled: (fields[50] as bool?) ?? false,
       liquidGlassEnabled: (fields[51] as bool?) ?? true,
       cloudMigratedUid: fields[52] as String?,
+      lastOldWeekPurgeMillis: (fields[53] as num?)?.toInt() ?? 0,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(53)
+      ..writeByte(54)
       ..writeByte(0)
       ..write(obj.displayName)
       ..writeByte(1)
@@ -768,7 +778,9 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(51)
       ..write(obj.liquidGlassEnabled)
       ..writeByte(52)
-      ..write(obj.cloudMigratedUid);
+      ..write(obj.cloudMigratedUid)
+      ..writeByte(53)
+      ..write(obj.lastOldWeekPurgeMillis);
   }
 }
 

@@ -79,6 +79,38 @@ bool isWeekExpired(String weekKey, DateTime now) {
   return WeekCalendar.daysBetween(start, today) > retentionDays;
 }
 
+/// v27.39 old-week purge — the weeks (Sunday weekKeys) from [weekKeys]
+/// that are expired relative to [now] (see [isWeekExpired]). Pure
+/// helper so the purge's week selection is unit-testable without a
+/// backend. The caller deletes only those weeks' detail docs.
+List<String> expiredWeekKeys(List<String> weekKeys, DateTime now) =>
+    weekKeys.where((k) => isWeekExpired(k, now)).toList()..sort();
+
+/// v27.39 old-week purge — outcome of one purge run.
+///
+/// [weeksPurged] counts expired weeks whose detail docs were deleted.
+/// [detailDeletesIssued] counts the summary + order doc deletes
+/// issued (up to 14 per week — 7 summaries + 7 orders — including
+/// days that had no doc, since a delete is issued per dateKey
+/// without a pre-read).
+/// [rollupsSkipped] counts expired weeks whose weekRollup doc was
+/// deliberately KEPT: the published Firestore rules deny client
+/// deletes on weekRollups (`allow delete: if false`), so a rollup
+/// delete needs a separate rules approval — the purge never attempts
+/// it and never fails on it. Adjustments are never touched by a
+/// purge (they stay for salary review), so they are not counted.
+class OldWeekPurgeResult {
+  const OldWeekPurgeResult({
+    required this.weeksPurged,
+    required this.detailDeletesIssued,
+    required this.rollupsSkipped,
+  });
+
+  final int weeksPurged;
+  final int detailDeletesIssued;
+  final int rollupsSkipped;
+}
+
 /// The Sunday weekKey containing [dateKey].
 String weekKeyForDateKey(String dateKey) => WeekCalendar.dateKey(
       WeekCalendar.weekStart(WeekCalendar.parseDateKey(dateKey)),

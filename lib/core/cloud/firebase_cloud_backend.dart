@@ -713,6 +713,65 @@ class FirebaseCloudBackend implements CloudBackend {
     );
   }
 
+  /// v27.39 live location — the signed-in user's own current position,
+  /// merge-set on his profile doc. The merge touches only the three
+  /// location fields (the rules' owner branch requires `role` to stay
+  /// unchanged, which a merge satisfies — same pattern as
+  /// [updatePayoutPrefs]).
+  @override
+  Future<void> updateLiveLocation({
+    required double lat,
+    required double lng,
+  }) async {
+    final me = _account;
+    if (me == null) throw const CloudDenied('not signed in');
+    _requireUsableAccount();
+    await _profileRef(me.uid).set({
+      'lastLat': lat,
+      'lastLng': lng,
+      'lastLocationAtMillis': DateTime.now().millisecondsSinceEpoch,
+    }, SetOptions(merge: true));
+  }
+
+  /// v27.39 old-week purge — deletes the signed-in user's OWN expired
+  /// weeks' detail docs (day summaries + order records) from
+  /// Firestore, one WriteBatch per week. The week's rollup doc is
+  /// deliberately NOT deleted: the published rules deny client
+  /// deletes on weekRollups (`allow delete: if false`) — attempting
+  /// it would fail the batch, so it is counted in
+  /// [OldWeekPurgeResult.rollupsSkipped] instead. The rollup is also
+  /// deliberately NOT refreshed: a refresh after deleting the
+  /// details would zero its stored totals. Adjustments are never
+  /// touched. A batch delete of a doc that no longer exists is a
+  /// harmless no-op, so re-running a purge is idempotent.
+  @override
+  Future<OldWeekPurgeResult> purgeOwnExpiredWeekDetails() async {
+    final me = _account;
+    if (me == null) throw const CloudDenied('not signed in');
+    _requireUsableAccount();
+    final userRef = _firestore.collection('users').doc(me.uid);
+    final rollupSnap = await userRef.collection('weekRollups').get();
+    final expired = expiredWeekKeys(
+      [for (final doc in rollupSnap.docs) doc.id],
+      DateTime.now(),
+    );
+    var detailDeletes = 0;
+    for (final weekKey in expired) {
+      final batch = _firestore.batch();
+      for (final dateKey in weekDateKeys(weekKey)) {
+        batch.delete(userRef.collection('summaries').doc(dateKey));
+        batch.delete(userRef.collection('orders').doc(dateKey));
+        detailDeletes += 2;
+      }
+      await batch.commit();
+    }
+    return OldWeekPurgeResult(
+      weeksPurged: expired.length,
+      detailDeletesIssued: detailDeletes,
+      rollupsSkipped: expired.length,
+    );
+  }
+
   // v27.35 retention — rollup refresh after a write, best-effort:
   // the user's day/adjustment write itself must NEVER fail because
   // the rollup refresh failed (offline, rules, anything). A missed

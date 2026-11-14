@@ -13,6 +13,7 @@
 //     (the manager's read path — see CloudDaySummary).
 
 import 'cloud_types.dart';
+import 'retention_logic.dart';
 
 abstract class CloudBackend {
   /// Signed-in account, if any, as last observed by this backend.
@@ -169,6 +170,37 @@ abstract class CloudBackend {
     required String number,
     required String name,
   });
+
+  /// v27.39 live location — the SIGNED-IN user writes his OWN current
+  /// position to his profile doc (users/{uid}), as a merge-set of
+  /// {lastLat, lastLng, lastLocationAtMillis} — the fields the
+  /// manager's map reads. No target parameter by design (like
+  /// [updatePayoutPrefs]): a caller can never write another user's
+  /// location. The merge never touches `role` (the rules' owner
+  /// branch requires it to stay unchanged, which a merge satisfies)
+  /// and never touches orders, summaries, or salary data. Throws
+  /// [CloudDenied] when not signed in, and [CloudNotConfigured]
+  /// when no backend is configured.
+  Future<void> updateLiveLocation({
+    required double lat,
+    required double lng,
+  });
+
+  /// v27.39 old-week purge — delete the SIGNED-IN user's OWN expired
+  /// weeks' detail docs (day summaries + order records, 21+ days
+  /// old — see [expiredWeekKeys]) from Firestore, to save space.
+  /// No target parameter by design: the purge can never touch
+  /// another user's docs, and it never touches adjustments (salary
+  /// lines stay for review). Week rollups are deliberately NOT
+  /// deleted: the published rules deny client deletes on weekRollups
+  /// (`allow delete: if false`), so a rollup delete needs a separate
+  /// rules approval — the count lands in
+  /// [OldWeekPurgeResult.rollupsSkipped] instead. The purge never
+  /// refreshes a purged week's rollup (a refresh after deleting the
+  /// details would zero its stored totals). Throws [CloudDenied]
+  /// when not signed in, and [CloudNotConfigured] when no backend
+  /// is configured.
+  Future<OldWeekPurgeResult> purgeOwnExpiredWeekDetails();
 
   /// Write one day's summary doc for [summary.uid]. Owner or manager.
   /// A manager writing another driver's doc stamps it with the
@@ -379,6 +411,17 @@ class NotConfiguredBackend implements CloudBackend {
     required String number,
     required String name,
   }) =>
+      throw const CloudNotConfigured();
+
+  @override
+  Future<void> updateLiveLocation({
+    required double lat,
+    required double lng,
+  }) =>
+      throw const CloudNotConfigured();
+
+  @override
+  Future<OldWeekPurgeResult> purgeOwnExpiredWeekDetails() =>
       throw const CloudNotConfigured();
 
   @override
