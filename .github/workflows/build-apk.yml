@@ -1,16 +1,15 @@
 name: Build DeliveryFlow APK
 
-# Builds a release APK in the cloud on every push to main
-# and on manual trigger. The APK is published to the "latest"
-# GitHub Release for easy download.
+# TEST BUILD ONLY (branch v27-41-test): builds a signed release APK
+# from df-v27-41-source.zip and uploads it as a workflow artifact.
+# It NEVER publishes a release or version manifest, so the in-app
+# updater and existing users are untouched.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
@@ -18,6 +17,11 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Overlay test source archive
+        run: |
+          unzip -o -q df-v27-41-source.zip
+          grep '^version:' pubspec.yaml
 
       - name: Restore binary files (stored as base64 text)
         run: |
@@ -65,11 +69,6 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      # v27.37 quality gate: the suite must pass under BOTH UTC and
-      # Africa/Cairo — date/time logic (week calendars, DST, reminder
-      # windows) has bitten this app before, so one timezone is not
-      # enough. Dart reads the system zone, so TZ on the step is
-      # sufficient; no code change is needed to run the second pass.
       - name: Run tests (UTC)
         run: flutter test
         env:
@@ -80,57 +79,12 @@ jobs:
         env:
           TZ: Africa/Cairo
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build release APK (arm64 test build)
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deliveryflow-apk
+          name: deliveryflow-apk-test
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-
-      # v27.37: the in-app updater reads this manifest — it MUST be
-      # regenerated on EVERY release, or the updater goes blind.
-      # No manual step: versionCode/versionName come from pubspec,
-      # the changelog is the release commit's subject, the SHA-256
-      # and size are measured from the APK just built, and the APK
-      # URL is the STABLE "latest" release asset (never an expiring
-      # fast link). The manifest is published as a release asset
-      # alongside the APK in the step below, so the app's stable
-      # manifest URL always resolves to the newest release.
-      - name: Generate version manifest (version.json)
-        run: |
-          python3 - <<'PYEOF'
-          import hashlib, json, os, re, subprocess
-          pubspec = open('pubspec.yaml').read()
-          m = re.search(r'^version:\s*([0-9.]+)\+(\d+)', pubspec, re.M)
-          assert m, 'pubspec version not in X.Y.Z+N form'
-          version_name, version_code = m.group(1), int(m.group(2))
-          apk = 'build/app/outputs/flutter-apk/app-release.apk'
-          data = open(apk, 'rb').read()
-          changelog = subprocess.check_output(
-              ['git', 'log', '-1', '--pretty=%s']).decode().strip()
-          manifest = {
-              'versionCode': version_code,
-              'versionName': version_name,
-              'changelog': changelog,
-              'apkUrl': 'https://github.com/mohamed5946/deliveryflow/releases/download/latest/app-release.apk',
-              'apkSha256': hashlib.sha256(data).hexdigest(),
-              'apkSizeBytes': len(data),
-          }
-          with open('version.json', 'w') as f:
-              json.dump(manifest, f, indent=2)
-              f.write('\n')
-          print(json.dumps(manifest, indent=2))
-          PYEOF
-
-      - name: Publish APK + version manifest to "latest" release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: "DeliveryFlow APK (latest)"
-          body: "Latest successful release build of the DeliveryFlow app."
-          files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            version.json
