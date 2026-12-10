@@ -916,6 +916,7 @@ class _NavigationScreenState extends State<NavigationScreen>
           if (!_routeReady && !_denied)
             Center(
               child: GlassCard(
+                blur: true,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -937,6 +938,7 @@ class _NavigationScreenState extends State<NavigationScreen>
               right: 0,
               child: Center(
                 child: GlassCard(
+                  blur: true,
                   borderRadius: GlassTokens.radiusM,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1089,6 +1091,7 @@ class _NavigationScreenState extends State<NavigationScreen>
               left: 16,
               right: 16,
               child: GlassCard(
+                blur: true,
                 borderRadius: GlassTokens.radiusM,
                 child: Row(
                   children: [
@@ -1132,7 +1135,9 @@ class _NavigationScreenState extends State<NavigationScreen>
   Widget _infoCard(
       BuildContext context, AppLocalizations l10n, TextTheme text) {
     final scheme = Theme.of(context).colorScheme;
+    // Floating over the map: real blur (PlayHub floating rule).
     return GlassCard(
+      blur: true,
       borderRadius: GlassTokens.radiusL,
       child: Column(
         mainAxisSize: MainAxisSize.min,

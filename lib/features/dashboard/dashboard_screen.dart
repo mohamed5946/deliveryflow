@@ -113,8 +113,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final selectedKey = WeekCalendar.dateKey(_selectedDay);
     final selectedOrder = db.orderRecord(selectedKey);
     final selectedMinutes = db.recordedMinutesForDate(selectedKey);
-    final selectedCompleted = selectedOrder?.completedOrders ?? 0;
-    final selectedTotalOrders = selectedOrder?.entries.length ?? 0;
+    // v27.41 items 6/7: the cards read the display split, never
+    // the stored pay total or the raw entry count. Complete =
+    // completed only (returned/cancelled and still-running orders
+    // excluded whatever countReturnedAsNormal says — that setting
+    // is pay-only now); Total = completed + returned + cancelled
+    // (+ undetailed remainder). Both match the filtered lists the
+    // cards open below.
+    final selectedTallies = daySummaryTallies(selectedOrder,
+        countReturnedAsNormal: settings.countReturnedAsNormal);
+    final selectedCompleted = selectedTallies.completed;
+    final selectedTotalOrders = selectedTallies.totalAll;
     final isTodaySelected = selectedKey == todayKey;
 
     // Mockup greeting: fixed "مرحباً" + profile name.
@@ -145,7 +154,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             final selWeekday = DateFormat('EEEE', lang).format(_selectedDay);
             final selDate = DateFormat('d MMMM', lang).format(_selectedDay);
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                  16, 8, 16, 24 + GlassTokens.navClearanceOf(context)),
               physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,8 +230,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             child: Pressable(
                               onTap: () => Navigator.of(context).push(
                                 SmoothPageRoute(
-                                    builder: (_) =>
-                                        DayOrdersScreen(dateKey: selectedKey)),
+                                    builder: (_) => DayOrdersScreen(
+                                          dateKey: selectedKey,
+                                          filter:
+                                              DayOrdersFilter.completed,
+                                        )),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -318,7 +331,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             l10n.totalOrders,
                             '$selectedTotalOrders',
                             Icons.shopping_bag_rounded,
-                            onTap: () => context.go('/history'),
+                            // v27.41 item 7: the Total card opens its
+                            // own list (completed + returned +
+                            // cancelled of the selected day), not
+                            // the history tab.
+                            onTap: () => Navigator.of(context).push(
+                              SmoothPageRoute(
+                                  builder: (_) => DayOrdersScreen(
+                                        dateKey: selectedKey,
+                                        filter: DayOrdersFilter.total,
+                                      )),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),

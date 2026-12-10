@@ -330,7 +330,7 @@ List<DistanceBonusPeriod> decodeDistancePeriods(String raw) {
   }
 }
 
-/// One per-order price period (v27.40): orders whose creation
+/// One per-order price period (v27.40): orders whose pickup
 /// instant falls in this time-of-day window earn [priceEgp] as
 /// their order price (instead of the daily fixed pay + fixed
 /// per-order price). Times are minutes since local midnight.
@@ -338,10 +338,11 @@ List<DistanceBonusPeriod> decodeDistancePeriods(String raw) {
 /// (e.g. 20:00–08:00 covers 20:00..24:00 and 00:00..08:00).
 /// [startMinutes] == [endMinutes] is invalid (zero-length) — the
 /// editor refuses it; [coversMinutes] treats it as empty.
-/// The price resolves against the order's creation instant
-/// (OrderEntry.bonusInstantMillis), the same moment the v27.17
-/// bonus rule uses, so an order keeps the price of the moment it
-/// was made even if the periods change later.
+/// v27.41: the price resolves against the order's PICKUP instant
+/// (OrderEntry.priceInstantMillis — "بدأ التوصيل", falling back
+/// to creation when no pickup was recorded), NOT the creation
+/// instant the v27.17 bonus rule uses; bonuses keep their own
+/// moment and are never retimed by pickup.
 class OrderPricePeriod {
   final int startMinutes;
   final int endMinutes;

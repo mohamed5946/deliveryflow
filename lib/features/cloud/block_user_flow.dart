@@ -34,7 +34,7 @@ Future<bool> confirmAndBlockUser({
   final confirmed = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassAlertDialog(
       title: const Text('Block driver?'),
       content: const Text(
         'This driver will not be able to sign in. He will disappear '
@@ -81,7 +81,7 @@ Future<bool> confirmAndUnblockUser({
   final confirmed = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => GlassAlertDialog(
       title: const Text('Unblock driver?'),
       content: Text(
         '${target.displayName} will be able to sign in again with '

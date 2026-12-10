@@ -218,7 +218,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ctrl = TextEditingController(text: initial);
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(title),
         content: TextField(
           controller: ctrl,
@@ -409,7 +409,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             }
           }
 
-          return AlertDialog(
+          return GlassAlertDialog(
             title: Text(index == null
                 ? l10n.addPricePeriod
                 : l10n.editPricePeriod),
@@ -544,7 +544,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.restoreBackup),
         content: Text(l10n.clearAllConfirmBody),
         actions: [
@@ -576,7 +576,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.clearAllConfirmTitle),
         content: Text(l10n.clearAllConfirmBody),
         actions: [
@@ -721,10 +721,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _showSheet(Widget body) {
-    return showModalBottomSheet<void>(
+    return showGlassBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => _SheetShell(child: body),
     );
   }
@@ -852,7 +851,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         top: true,
         bottom: false,
         child: SingleChildScrollView(
-          padding: GlassTokens.screenPadding,
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2122,7 +2121,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (ref.read(settingsProvider).developerModeUnlocked) {
       final off = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => GlassAlertDialog(
           title: Text(l10n.developerDisableTitle),
           content: Text(l10n.developerDisableBody),
           actions: [
@@ -2162,7 +2161,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
         final text = Theme.of(ctx).textTheme;
-        return AlertDialog(
+        return GlassAlertDialog(
           title: Row(
             children: [
               Icon(Icons.error_outline_rounded, color: scheme.error, size: 28),
@@ -2681,20 +2680,14 @@ class _SheetShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(top: 48),
-      decoration: BoxDecoration(
-        color: isDark
-            ? LiquidPalette.darkSurface
-            : Colors.white.withValues(alpha: 0.92),
+    // v27.41: glass sheet body (was opaque darkSurface / white .92).
+    return Padding(
+      padding: const EdgeInsets.only(top: 48),
+      child: Glass(
+        blur: true,
         borderRadius: const BorderRadius.vertical(
             top: Radius.circular(GlassTokens.radiusL)),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.6),
-        ),
-      ),
-      child: SafeArea(
+        child: SafeArea(
         top: false,
         child: Padding(
           padding: EdgeInsets.only(
@@ -2704,6 +2697,7 @@ class _SheetShell extends StatelessWidget {
             bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
           ),
           child: SingleChildScrollView(child: child),
+        ),
         ),
       ),
     );
@@ -2872,14 +2866,20 @@ class _DeveloperPasswordDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // v27.41: dark glass body (was opaque navy). darkSurface keeps
+    // the white-on-dark OTP design readable in the light theme too.
     return Dialog(
-      backgroundColor: const Color(0xFF0B1220),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: GlassOtpEntry(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(),
+      child: Glass(
+        blur: true,
+        radius: GlassTokens.radiusDialog,
+        tint: const Color(0xFF0B1220),
+        darkSurface: true,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: GlassOtpEntry(
           expectedCode: DeveloperMode.password,
           title: l10n.developerPasswordTitle,
           hint: l10n.developerPasswordHint,
@@ -2891,8 +2891,9 @@ class _DeveloperPasswordDialog extends StatelessWidget {
             AppLogCategory.settings,
             'Developer mode unlock attempt failed (wrong password)',
           ),
-          onCancel: () => Navigator.pop(context, false),
-          cancelLabel: l10n.cancel,
+            onCancel: () => Navigator.pop(context, false),
+            cancelLabel: l10n.cancel,
+          ),
         ),
       ),
     );

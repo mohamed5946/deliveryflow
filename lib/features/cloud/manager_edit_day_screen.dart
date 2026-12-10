@@ -284,7 +284,7 @@ class _ManagerEditDayScreenState extends ConsumerState<ManagerEditDayScreen> {
   Future<void> _confirmDelete() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: const Text('Delete this day?'),
         content: const Text(
           'This removes the driver\'s summary and order record for '

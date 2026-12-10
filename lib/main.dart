@@ -14,6 +14,7 @@ import 'core/logging/app_log_service.dart';
 import 'core/logging/frame_timing_collector.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/providers.dart';
+import 'core/update/post_update_welcome.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +49,14 @@ Future<void> main() async {
   // Local-first storage.
   final db = DatabaseService(log: appLog);
   await db.init();
+
+  // v27.41 (item 9): existing-user snapshot for the one-time
+  // post-update welcome, taken NOW — before this session can flip
+  // registered/onboardingDone. A fresh install reaches the shell
+  // only after finishing both, so reading them there could not
+  // tell it apart from an upgrader (see post_update_welcome.dart).
+  final existingUserAtLaunch =
+      db.settings.registered && db.settings.onboardingDone;
 
   // Local notifications (best effort — never crash startup).
   final notif = NotificationService(log: appLog);
@@ -105,6 +114,8 @@ Future<void> main() async {
         databaseServiceProvider.overrideWithValue(db),
         notificationServiceProvider.overrideWithValue(notif),
         appLogServiceProvider.overrideWithValue(appLog),
+        postUpdateExistingUserProvider
+            .overrideWithValue(existingUserAtLaunch),
         cloudBackendProvider.overrideWithValue(cloudBackend),
         cloudConfiguredProvider.overrideWithValue(cloudConfigured),
         if (restoredAccount != null)

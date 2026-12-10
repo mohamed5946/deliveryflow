@@ -237,6 +237,16 @@ class NotificationService {
     } catch (_) {}
   }
 
+  /// v27.41: dismiss only the OUTGOING arrival prompt (cancel at
+  /// the customer) — the returning prompt must stay armed, because
+  /// the cancelled order's return trip still ends at the mart.
+  /// Best effort.
+  Future<void> cancelOutgoingArrivalPrompt() async {
+    try {
+      await _plugin.cancel(ArrivalNotifications.outgoingNotificationId);
+    } catch (_) {}
+  }
+
   /// Requests POST_NOTIFICATIONS (Android 13+) and returns the result.
   Future<bool> requestPermission() async {
     final android = _plugin.resolvePlatformSpecificImplementation<

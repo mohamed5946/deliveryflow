@@ -62,7 +62,7 @@ class ReportsPdfBuilder {
           if (!singleWeek)
             _totalsTable(
               title: l10n.pdfGrandTotals,
-              orders: data.totalOrders,
+              orders: data.totalOrdersAll,
               km: data.totalKm,
               hours: data.totalHours,
               earnings: data.totalEarnings,
@@ -114,7 +114,7 @@ class ReportsPdfBuilder {
                 children: [
                   _cell('${d.weekdayLabel} ${d.dateLabel}'),
                   _cell(d.isDayOff ? l10n.dayOff : l10n.workingDay),
-                  _cell('${d.orders}'),
+                  _cell('${d.ordersAll}'),
                   _cell(WeekCalendar.formatKm(d.km)),
                   _cell(WeekCalendar.formatHours(d.hours)),
                   _cell(formatMoney(d.earnings)),
@@ -125,7 +125,7 @@ class ReportsPdfBuilder {
               children: [
                 _cell(l10n.pdfWeekTotals, bold: true),
                 _cell(''),
-                _cell('${week.totalOrders}', bold: true),
+                _cell('${week.totalOrdersAll}', bold: true),
                 _cell(WeekCalendar.formatKm(week.totalKm), bold: true),
                 _cell(WeekCalendar.formatHours(week.totalHours), bold: true),
                 _cell(formatMoney(week.totalEarnings), bold: true),

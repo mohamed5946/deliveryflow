@@ -129,7 +129,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         text: _days[index].breakDurationMinutes.toString());
     final v = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(AppLocalizations.of(ctx).breakMinutes),
         content:
             TextField(controller: ctrl, keyboardType: TextInputType.number),
@@ -154,7 +154,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final ctrl = TextEditingController(text: _days[index].notes);
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.notesOptional),
         content: TextField(controller: ctrl, maxLines: 3),
         actions: [
@@ -266,7 +266,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         tabIndex: 1,
         child: StaggeredScope(
           child: ListView(
-            padding: GlassTokens.screenPadding,
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
             children: [
               // Week navigator (mockup): [›] [range] [‹] in RTL.
               GlassCard(
@@ -596,7 +596,7 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
       l10n.friday,
       l10n.saturday,
     ];
-    return AlertDialog(
+    return GlassAlertDialog(
       title: Text(widget.title),
       content: SizedBox(
         width: double.maxFinite,

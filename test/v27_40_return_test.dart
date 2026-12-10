@@ -12,18 +12,24 @@ import 'package:hive/hive.dart';
 /// v27.40: order return + cancel, per-order time pricing, and the
 /// removal of the v27.24 liquid-glass trial.
 ///
-/// - Delivered -> returned (status 3 -> 4) and arrived-at-customer ->
-///   cancelled (status 2 -> 5) are the only ways to reach the new
-///   terminal states; a direct status write throws.
+/// - Delivered -> returned (status 3 -> 4) is the only way to reach
+///   returned; cancel (v27.41) goes 1/2 -> 6 (cancelled-returning)
+///   -> 5 at the mart. A direct status write to 4/5/6 throws.
+///   (The cancel transitions themselves are covered in depth in
+///   v27_41_cancel_return_test.dart; here cancelled orders are
+///   driven through both steps to the terminal state.)
 /// - Returned/cancelled count in returns like cancelled: NOT in the
 ///   delivered count and NOT in salary/pay — unless the
 ///   count-returned-as-normal setting is ON.
 /// - Their driven distance still counts in the day totals, exactly
 ///   like a normal order's (out and back).
-/// - Per-order pricing prices each order by its own creation instant
+/// - Per-order pricing prices each order by its own instant
 ///   (08:00–20:00 = 61 EGP, 20:00–08:00 = 81 EGP by default); there
 ///   is no daily fixed pay in that mode, and bonuses still apply on
-///   top in both modes.
+///   top in both modes. (v27.41: that instant is the PICKUP time
+///   with creation as fallback — these tests record no pickup, so
+///   the creation fallback prices them exactly as before; pickup
+///   pricing itself is covered in v27_41_logic_test.dart.)
 /// - Price tests build instants with the local DateTime constructor
 ///   so they are timezone-robust: CI runs the suite under UTC and
 ///   Africa/Cairo, and 10:00 local is 10:00 local in both.
@@ -89,8 +95,16 @@ void main() {
       await db.updateOrderEntry(
           dateKey: '2026-12-10', entryId: e.id, status: 2);
       expect(db.orderRecord('2026-12-10')!.completedOrders, 1);
+      // v27.41: cancel lands in cancelled-returning (6) first —
+      // the day total drops at the cancel, not at the mart.
       await db.markOrderCancelled(dateKey: '2026-12-10', entryId: e.id);
-      final rec = db.orderRecord('2026-12-10')!;
+      var rec = db.orderRecord('2026-12-10')!;
+      expect(rec.entries.single.status, 6);
+      expect(rec.entries.single.isCancelledReturning, isTrue);
+      expect(rec.completedOrders, 0);
+      await db.finishCancelledReturn(
+          dateKey: '2026-12-10', entryId: e.id);
+      rec = db.orderRecord('2026-12-10')!;
       expect(rec.entries.single.status, 5);
       expect(rec.entries.single.isCancelled, isTrue);
       expect(rec.completedOrders, 0);
@@ -111,7 +125,7 @@ void main() {
       );
     });
 
-    test('direct status write to 4/5 throws', () async {
+    test('direct status write to 4/5/6 throws', () async {
       final e = await completeOrder('2026-12-10', at(10));
       await expectLater(
         () => db.updateOrderEntry(
@@ -121,6 +135,11 @@ void main() {
       await expectLater(
         () => db.updateOrderEntry(
             dateKey: '2026-12-10', entryId: e.id, status: 5),
+        throwsArgumentError,
+      );
+      await expectLater(
+        () => db.updateOrderEntry(
+            dateKey: '2026-12-10', entryId: e.id, status: 6),
         throwsArgumentError,
       );
     });
@@ -165,6 +184,7 @@ void main() {
       final can = await startOrder(day, at(11));
       await db.updateOrderEntry(dateKey: day, entryId: can.id, status: 2);
       await db.markOrderCancelled(dateKey: day, entryId: can.id);
+      await db.finishCancelledReturn(dateKey: day, entryId: can.id);
       final prog = await startOrder(day, at(12));
       await db.updateOrderEntry(dateKey: day, entryId: prog.id, status: 1);
       await startOrder(day, at(13)); // pending
@@ -213,6 +233,7 @@ void main() {
         kmBack: 1,
       );
       await db.markOrderCancelled(dateKey: day, entryId: can.id);
+      await db.finishCancelledReturn(dateKey: day, entryId: can.id);
       final rec = db.orderRecord(day)!;
       expect(rec.totalKmOut, 7);
       expect(rec.totalKmBack, 3);
@@ -232,7 +253,7 @@ void main() {
       expect(periods[1].priceEgp, 81);
     });
 
-    test('resolveOrderPriceAt follows the order creation instant', () {
+    test('resolveOrderPriceAt follows the instant it is given', () {
       final periods = defaultOrderPricePeriods();
       expect(resolveOrderPriceAt(periods, at(10)), 61);
       expect(resolveOrderPriceAt(periods, at(19, 59)), 61);
@@ -332,7 +353,8 @@ void main() {
       await db.saveSettings(s);
     }
 
-    test('orders price by their own instant; no daily fixed pay', () async {
+    test('orders price by their own instant (creation fallback, '
+        'no pickup recorded); no daily fixed pay', () async {
       await enablePerOrderPricing();
       await completeOrder('2026-12-10', at(10));
       await completeOrder('2026-12-10', at(22));
