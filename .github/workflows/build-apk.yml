@@ -82,11 +82,11 @@ jobs:
           TZ: UTC
         run: |
           set +e
-          flutter test > /tmp/test-utc.log 2>&1
+          flutter test --reporter expanded > /tmp/test-utc.log 2>&1
           code=$?
           tail -5 /tmp/test-utc.log
           if [ $code -ne 0 ]; then
-            grep -E '\[E\]|Error:|Expected:|Actual:' /tmp/test-utc.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            tr '\r' '\n' < /tmp/test-utc.log | grep -E '\[E\]|Expected:|Actual:' | head -40 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit $code
 
@@ -95,11 +95,11 @@ jobs:
           TZ: Africa/Cairo
         run: |
           set +e
-          flutter test > /tmp/test-cairo.log 2>&1
+          flutter test --reporter expanded > /tmp/test-cairo.log 2>&1
           code=$?
           tail -5 /tmp/test-cairo.log
           if [ $code -ne 0 ]; then
-            grep -E '\[E\]|Error:|Expected:|Actual:' /tmp/test-cairo.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            tr '\r' '\n' < /tmp/test-cairo.log | grep -E '\[E\]|Expected:|Actual:' | head -40 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit $code
 
