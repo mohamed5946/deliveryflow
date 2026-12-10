@@ -67,17 +67,41 @@ jobs:
         run: flutter gen-l10n
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > /tmp/analyze.log 2>&1
+          code=$?
+          cat /tmp/analyze.log
+          if [ $code -ne 0 ]; then
+            grep -E 'error •' /tmp/analyze.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit $code
 
       - name: Run tests (UTC)
-        run: flutter test
         env:
           TZ: UTC
+        run: |
+          set +e
+          flutter test > /tmp/test-utc.log 2>&1
+          code=$?
+          tail -5 /tmp/test-utc.log
+          if [ $code -ne 0 ]; then
+            grep -E '\[E\]|Error:|Expected:|Actual:' /tmp/test-utc.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit $code
 
       - name: Run tests (Africa/Cairo)
-        run: flutter test
         env:
           TZ: Africa/Cairo
+        run: |
+          set +e
+          flutter test > /tmp/test-cairo.log 2>&1
+          code=$?
+          tail -5 /tmp/test-cairo.log
+          if [ $code -ne 0 ]; then
+            grep -E '\[E\]|Error:|Expected:|Actual:' /tmp/test-cairo.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit $code
 
       - name: Build release APK (arm64 test build)
         run: flutter build apk --release --target-platform android-arm64
