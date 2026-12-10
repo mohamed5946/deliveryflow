@@ -125,7 +125,11 @@ jobs:
           print(json.dumps(manifest, indent=2))
           PYEOF
 
+      # HOLD 2026-12-10 (Mohamed): build + verify only — do NOT publish
+      # the "latest" release until he says so. The APK stays a workflow
+      # artifact for this run. Revert this commit before the real release.
       - name: Publish APK + version manifest to "latest" release
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
