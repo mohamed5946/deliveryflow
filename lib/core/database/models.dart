@@ -158,8 +158,10 @@ class UserSettings extends HiveObject {
   // --- Returned/cancelled counting (v27.40) ---
   @HiveField(56)
   bool countReturnedAsNormal; // when true, returned/cancelled orders
-  // count like normal orders for pay; default false (they earn
-  // nothing and count in returns only).
+  // count like normal orders for pay (order price, flat and manual
+  // bonuses, day totals); default false. v27.41: the DISTANCE bonus
+  // is NOT gated by this setting — completed, returned and cancelled
+  // orders always earn it alike (see buildWeeklyReport).
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
@@ -200,10 +202,12 @@ class UserSettings extends HiveObject {
   set orderPricePeriods(List<OrderPricePeriod> v) =>
       orderPricePeriodsJson = encodeOrderPricePeriods(v);
 
-  /// The order price for an order made at [instantMillis] in
-  /// per-order pricing mode, or null when no period covers that
-  /// moment (cannot happen with the defaults, which cover the
-  /// whole day; a custom set with a gap pays 0 for that moment).
+  /// The order price for an order picked up at [instantMillis] in
+  /// per-order pricing mode (v27.41: callers pass
+  /// OrderEntry.priceInstantMillis — pickup time, falling back to
+  /// creation), or null when no period covers that moment (cannot
+  /// happen with the defaults, which cover the whole day; a custom
+  /// set with a gap pays 0 for that moment).
   double? orderPriceAt(int instantMillis) =>
       resolveOrderPriceAt(orderPricePeriods, instantMillis);
 
@@ -1191,6 +1195,11 @@ class OrderEntry extends HiveObject {
   int status; // 0=pending, 1=toCustomer, 2=toMart, 3=completed,
   // 4=returned (v27.40: completed order sent back), 5=cancelled
   // (v27.40: order cancelled after reaching the customer).
+  // 6=cancelled-returning (v27.41: cancelled from 1 or 2, the
+  // return trip to the mart is still running; becomes 5 — never
+  // 3 — on arrival at the mart). Status 6 is NOT terminal: it is
+  // excluded from pay, the counters and the distance bonus until
+  // it reaches the terminal cancelled state 5.
   @HiveField(7)
   int? pickupTimeMillis; // "بدأ التوصيل" pressed
   @HiveField(8)
@@ -1279,9 +1288,20 @@ class OrderEntry extends HiveObject {
   /// comment). Deliberately NOT pickupTimeMillis: a pending order
   /// has no pickup yet, count-only entries never get one, and a
   /// manually entered order's pickup is null — creation is the
-  /// one instant every counted order has.
+  /// one instant every counted order has. Bonuses (flat, distance,
+  /// manual timing) keep resolving against this instant in
+  /// v27.41 — only the order PRICE moved (see [priceInstantMillis]).
   int get bonusInstantMillis =>
       createdAtMillis > 0 ? createdAtMillis : timestampMillis;
+
+  /// v27.41: the instant the per-order PRICE resolves against —
+  /// the pickup moment ("بدأ التوصيل", [pickupTimeMillis]), so an
+  /// order picked up after 20:00 earns the night price even if it
+  /// was created before. Orders with no recorded pickup (count-only,
+  /// manual, pre-tracking) fall back to the creation instant
+  /// ([bonusInstantMillis]). Used ONLY for the order price in
+  /// buildWeeklyReport; bonuses are never retimed by pickup.
+  int get priceInstantMillis => pickupTimeMillis ?? bonusInstantMillis;
 
   double get kmTotal => kmOut + kmBack;
 
@@ -1301,24 +1321,54 @@ class OrderEntry extends HiveObject {
   bool get isToCustomer => status == 1;
   bool get isToMart => status == 2;
   bool get isCompleted => status == 3;
-  bool get isTracking => status == 1 || status == 2;
+
+  /// A trip leg is live: outgoing (1), returning (2), or the
+  /// cancelled order's return trip (6). Drives the live map,
+  /// tracking recovery and the manual-km affordance — all three
+  /// keep working while a cancelled order drives back.
+  bool get isTracking => status == 1 || status == 2 || status == 6;
+
+  /// The return leg is the live one (normal 2, or cancelled 6).
+  bool get isOnReturnLeg => status == 2 || status == 6;
 
   /// v27.40: order was completed, then sent back. Yellow in the UI;
   /// counts in returns, never in delivered or pay (unless the
   /// count-returned-as-normal setting is on).
   bool get isReturned => status == 4;
 
-  /// v27.40: order cancelled after reaching the customer. Counts in
-  /// returns like a returned order, never in delivered or pay
-  /// (unless the count-returned-as-normal setting is on).
+  /// v27.40: order cancelled after reaching the customer and the
+  /// return trip is FINISHED (terminal). Counts in returns like a
+  /// returned order, never in delivered or pay (unless the
+  /// count-returned-as-normal setting is on). Deliberately status
+  /// 5 ONLY: folding 6 in here would make [isTerminal] and
+  /// [countsForPay] treat a half-driven return as finished/paid.
   bool get isCancelled => status == 5;
 
+  /// v27.41: cancelled, but the return trip to the mart is still
+  /// running. Displays as cancelled (ملغي) everywhere, yet is not
+  /// terminal, not counted and not paid until it becomes 5.
+  bool get isCancelledReturning => status == 6;
+
+  /// Cancelled for DISPLAY purposes (5 or 6) — status labels and
+  /// headings. Never use this for pay/counter/bonus decisions;
+  /// those key off [isCancelled]/[isTerminal] (terminal only).
+  bool get isCancelledLike => status == 5 || status == 6;
+
+  /// Terminal states: the trip is finished and its distance is
+  /// final — completed (3), returned (4) or cancelled (5), and
+  /// exactly these earn the distance bonus, always (v27.41). A
+  /// still-running cancelled return trip (6) is deliberately NOT
+  /// terminal, so no bonus is paid on a half-driven return leg.
+  bool get isTerminal => isCompleted || isReturned || isCancelled;
+
   /// Counts toward the day's completedOrders total and pay: the
-  /// delivery started (status >= 1) and the order was NOT later
+  /// delivery started (status 1-3) and the order was NOT later
   /// returned or cancelled. A returned/cancelled order stops
   /// counting the moment it is marked — see
   /// [DatabaseService.markOrderReturned]/[markOrderCancelled].
-  bool get isCounted => status >= 1 && status != 4 && status != 5;
+  /// The upper bound also keeps status 6 (cancelled-returning)
+  /// out of pay until it becomes 5.
+  bool get isCounted => status >= 1 && status <= 3;
 
   /// Number of recorded route points (outgoing + return).
   int get routePointCount =>
@@ -1419,6 +1469,10 @@ class OrderEntry extends HiveObject {
         phone: (json['phone'] as String?) ?? '',
         countOnly: (json['countOnly'] as bool?) ?? false,
         manualBonusEgp: (json['manualBonusEgp'] as num?)?.toDouble() ?? 0,
+        // v27.41: was dropped here, silently retiming every bonus
+        // (and the price fallback) of a JSON round-tripped entry to
+        // its completion/edit timestamp.
+        createdAtMillis: (json['createdAtMillis'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -1707,6 +1761,13 @@ int effectiveWorkMinutes({
 /// v27.40: whether an entry counts for pay/total. Normally this is
 /// [OrderEntry.isCounted]; when the count-returned-as-normal setting
 /// is ON, returned/cancelled orders count exactly like normal ones.
+/// v27.41: this gate covers the order price and the flat/manual
+/// bonuses only — the distance bonus is paid for every terminal
+/// order (completed/returned/cancelled) regardless of the setting,
+/// so it is resolved OUTSIDE this gate in buildWeeklyReport.
+/// A cancelled-returning order (6) NEVER counts here, setting ON
+/// or OFF: it joins the count only at the terminal cancelled
+/// state 5 (and only then, when the setting is ON).
 bool countsForPay(OrderEntry e, bool countReturnedAsNormal) =>
     e.isCounted ||
     (countReturnedAsNormal && (e.isReturned || e.isCancelled));
@@ -1765,22 +1826,62 @@ List<OrderEntry> countOnlyEntriesForLegacyRemainder(
 /// never part of [completed]. [countReturnedAsNormal] mirrors the
 /// setting of the same name: when true, returned/cancelled entries
 /// also count toward the day's counted total (and pay).
-({int completed, int inProgress, int pending, int returned, int cancelled, int total}) daySummaryTallies(
+/// v27.41: [totalAll] is the display "Total" — completed + returned
+/// + cancelled (+ the undetailed remainder, already inside
+/// [completed]); pending/in-progress are NOT in it, unlike [total]
+/// which counts every entry. A cancelled-returning order (6) is
+/// in-progress for this split: it enters [cancelled]/[totalAll]
+/// only when its return trip finishes (status 5) — terminal-only,
+/// like every other counter. Mirrors [WeeklyReport.totalOrdersAll]
+/// for a single day (without any cloud override).
+({int completed, int inProgress, int pending, int returned, int cancelled, int total, int totalAll}) daySummaryTallies(
     DailyOrderRecord? record, {bool countReturnedAsNormal = false}) {
   final entries = record?.entries ?? const <OrderEntry>[];
   final counted =
       entries.where((e) => countsForPay(e, countReturnedAsNormal)).length;
   var undetailed = (record?.completedOrders ?? 0) - counted;
   if (undetailed < 0) undetailed = 0;
+  final completed = entries.where((e) => e.status == 3).length + undetailed;
+  final returned = entries.where((e) => e.status == 4).length;
+  final cancelled = entries.where((e) => e.status == 5).length;
   return (
-    completed: entries.where((e) => e.status == 3).length + undetailed,
-    inProgress:
-        entries.where((e) => e.status == 1 || e.status == 2).length,
+    completed: completed,
+    inProgress: entries
+        .where((e) => e.status == 1 || e.status == 2 || e.status == 6)
+        .length,
     pending: entries.where((e) => e.status == 0).length,
-    returned: entries.where((e) => e.status == 4).length,
-    cancelled: entries.where((e) => e.status == 5).length,
+    returned: returned,
+    cancelled: cancelled,
     total: entries.length + undetailed,
+    totalAll: completed + returned + cancelled,
   );
+}
+
+/// v27.41 item 7: which slice of a day's orders a list shows.
+/// [all] is the history list (every entry, any status);
+/// [completed] is the dashboard Complete card's list (status 3
+/// only — returned/cancelled never appear, whatever the
+/// countReturnedAsNormal setting says; that setting is pay-only);
+/// [total] is the dashboard Total card's list (the terminal
+/// orders — completed + returned + cancelled — matching the
+/// display Total of [daySummaryTallies.totalAll] /
+/// [WeeklyReport.totalOrdersAll], minus any undetailed remainder,
+/// which has no entries to list). Pending/in-progress orders —
+/// including a still-running cancelled return trip (6) — are in
+/// neither [completed] nor [total].
+enum DayOrdersFilter { all, completed, total }
+
+/// The entries of a day visible under [filter], in input order.
+/// Pure (no setting, no stored totals) so the Complete/Total
+/// split can never drift with the pay setting.
+List<OrderEntry> filterDayOrders(
+    Iterable<OrderEntry> entries, DayOrdersFilter filter) {
+  return switch (filter) {
+    DayOrdersFilter.all => List<OrderEntry>.of(entries),
+    DayOrdersFilter.completed =>
+      entries.where((e) => e.status == 3).toList(),
+    DayOrdersFilter.total => entries.where((e) => e.isTerminal).toList(),
+  };
 }
 
 /// Derived day status for report rows (v27) — computed live from the
@@ -1847,15 +1948,26 @@ ScheduleDayChip scheduleDayChipFor({
 
 class DayBreakdown {
   final String dateKey;
-  final int? orders; // null => unrecorded
+  final int? orders; // null => unrecorded; the PAY count (see
+  // WeeklyReport.totalOrders) — returned/cancelled are in it only
+  // when countReturnedAsNormal is ON.
+
+  /// v27.41: display "Total" for the day — completed + returned +
+  /// cancelled entries plus the undetailed remainder (counted
+  /// orders with no counted entry, mirroring the legacy fallback
+  /// in buildWeeklyReport). Pending/in-progress orders are NOT in
+  /// it. Display only: pay, averages and goals keep using
+  /// [orders]. 0 for an unrecorded day.
+  final int ordersAll;
   final int workMinutes; // effective minutes (recorded, else v26 auto-hours)
   final double plannedHours;
   final bool isWorkingDay;
   final double kmOut; // detailed entries only
   final double kmBack; // detailed entries only
 
-  /// v27.5: Σ distance bonuses of the day's completed orders (0 when
-  /// the feature is off for the day's week).
+  /// v27.5: Σ distance bonuses of the day's terminal orders
+  /// (completed/returned/cancelled since v27.41; 0 when the
+  /// feature is off for the day's week).
   final double distanceBonus;
 
   /// v27.5: Σ manual per-order bonuses of the day's counted orders —
@@ -1868,13 +1980,15 @@ class DayBreakdown {
 
   /// v27.40: Σ time-based per-order prices of the day's counted
   /// orders (0 in fixed-price mode — the fixed price is applied by
-  /// [WeeklyReport.salaryTotal] instead). Resolved per order
-  /// against its own creation instant, exactly like the flat bonus.
+  /// [WeeklyReport.salaryTotal] instead). v27.41: resolved per
+  /// order against its PICKUP instant (creation fallback) — unlike
+  /// the flat bonus, which stays on the creation instant.
   final double orderEarnings;
 
   const DayBreakdown({
     required this.dateKey,
     required this.orders,
+    this.ordersAll = 0,
     required this.workMinutes,
     required this.plannedHours,
     required this.isWorkingDay,
@@ -1892,6 +2006,11 @@ class DayBreakdown {
 class WeeklyReport {
   final String weekStartKey;
   final String weekEndKey;
+
+  /// The PAY order count: Σ [DayBreakdown.orders]. Drives salary,
+  /// paid days, averages and the dashboard goal — v27.41 does NOT
+  /// change its meaning. For the display "Total" (returned and
+  /// cancelled included) use [totalOrdersAll].
   final int totalOrders;
   final double totalRecordedHours;
   final double totalPlannedHours;
@@ -1952,6 +2071,11 @@ class WeeklyReport {
 
   double get totalKm => totalKmOut + totalKmBack;
 
+  /// v27.41: display "Total" for the week — Σ [DayBreakdown.ordersAll]
+  /// (completed + returned + cancelled + undetailed remainder).
+  /// Display only; never feeds pay (that is [totalOrders]).
+  int get totalOrdersAll => days.fold(0, (sum, d) => sum + d.ordersAll);
+
   /// v27.40: Σ per-day time-based order earnings — the week's
   /// order-price total when per-order pricing is on (0 in
   /// fixed-price mode, where [salaryTotal] applies the fixed price
@@ -1976,10 +2100,12 @@ class WeeklyReport {
   /// flat per-order bonuses.
   ///
   /// v27.40: with [perOrderPricing] true, the order-price part is
-  /// [totalOrderEarnings] (each counted order priced by its own
-  /// time of day) and there is NO daily fixed pay. Bonuses
+  /// [totalOrderEarnings] (each counted order priced by its pickup
+  /// time of day, v27.41) and there is NO daily fixed pay. Bonuses
   /// (flat + distance + manual) apply on top in BOTH modes,
-  /// exactly as before.
+  /// exactly as before — and since v27.41 the distance part also
+  /// covers returned/cancelled orders even when they do not count
+  /// for pay.
   double salaryTotal({
     required double orderPrice,
     required double dailyFixedPay,

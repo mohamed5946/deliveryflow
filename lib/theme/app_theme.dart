@@ -262,6 +262,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(18),
         ),
       ),
+      dialogTheme: _dialogTheme(Brightness.dark),
+      bottomSheetTheme: _bottomSheetTheme(),
+      snackBarTheme: _snackBarTheme(scheme),
+      timePickerTheme: _timePickerTheme(Brightness.dark),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.06),
@@ -318,11 +322,15 @@ class AppTheme {
         centerTitle: true,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white.withValues(alpha: 0.7),
+        color: Colors.white.withValues(alpha: 0.24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
         ),
       ),
+      dialogTheme: _dialogTheme(Brightness.light),
+      bottomSheetTheme: _bottomSheetTheme(),
+      snackBarTheme: _snackBarTheme(scheme),
+      timePickerTheme: _timePickerTheme(Brightness.light),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.8),
@@ -352,6 +360,97 @@ class AppTheme {
         builders: {
           TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
         },
+      ),
+    );
+  }
+
+  // v27.41 (item 8, PlayHub glass): every dialog/sheet surface is
+  // transparent at the theme level so the Glass body (design_system
+  // .dart Glass/GlassDialog) is the only surface — no opaque
+  // Material fill, no surface tint, no elevation shadow fighting
+  // the glass shadow. Literal values mirror GlassTokens (this file
+  // cannot import design_system.dart; it imports this one).
+  static DialogThemeData _dialogTheme(Brightness b) {
+    final isDark = b == Brightness.dark;
+    return DialogThemeData(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(30),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : const Color(0xFF0A84FF).withValues(alpha: 0.26),
+        ),
+      ),
+      insetPadding:
+          const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+    );
+  }
+
+  static BottomSheetThemeData _bottomSheetTheme() {
+    return const BottomSheetThemeData(
+      backgroundColor: Colors.transparent,
+      modalBackgroundColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      // Apple sheet barrier: black .32 (mirrors GlassTokens).
+      modalBarrierColor: Color(0x52000000),
+      // Clip.none so the Glass body's own shadow is not cut by the
+      // sheet Material; Glass clips itself.
+      clipBehavior: Clip.none,
+      // No border side here: the sheet Material spans the full
+      // sheet bounds, so a side would paint a frame around the
+      // (possibly floating, padded) Glass body, which carries its
+      // own border.
+      shape: RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+    );
+  }
+
+  /// Remaining ScaffoldMessenger snackbars (the custom top banner
+  /// is Glass already): floating, translucent, radius 16.
+  static SnackBarThemeData _snackBarTheme(ColorScheme scheme) {
+    return SnackBarThemeData(
+      backgroundColor:
+          scheme.inverseSurface.withValues(alpha: 0.88),
+      contentTextStyle: TextStyle(
+        fontFamily: 'Cairo',
+        fontWeight: FontWeight.w600,
+        color: scheme.onInverseSurface,
+      ),
+      actionTextColor: scheme.inversePrimary,
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+    );
+  }
+
+  /// Time picker is intentionally near-opaque (.94): the clock dial
+  /// needs a stable surface to read against, and it cannot host a
+  /// BackdropFilter body. Radius/border still match the glass
+  /// dialog body so it does not look like a foreign surface.
+  static TimePickerThemeData _timePickerTheme(Brightness b) {
+    final isDark = b == Brightness.dark;
+    return TimePickerThemeData(
+      backgroundColor: (isDark
+              ? const Color(0xFF1C1C1E)
+              : Colors.white)
+          .withValues(alpha: 0.94),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(30),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : const Color(0xFF0A84FF).withValues(alpha: 0.26),
+        ),
       ),
     );
   }

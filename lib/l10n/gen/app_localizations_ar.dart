@@ -882,13 +882,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'ترجع الأوردر ده؟ هيتحسب مرتجع مش متوصّل، ومش هيتقبض عليه.';
 
   @override
-  String get cancelOrderConfirm => 'تلغي الأوردر ده؟ هيفضل متسجل كملغي.';
+  String get cancelOrderConfirm =>
+      'تلغي الأوردر ده؟ هيفضل متسجل كملغي، ورحلة العودة للمارت هتتحسب.';
 
   @override
   String get orderReturned => 'تم إرجاع الأوردر';
 
   @override
   String get orderCancelled => 'تم إلغاء الأوردر';
+
+  @override
+  String get cancelReturnStarted => 'اتلغى الأوردر — رحلة العودة للمارت شغالة';
+
+  @override
+  String get cancelledReturnFinished => 'وصلت للمارت — الأوردر ملغي';
 
   @override
   String get perOrderPricing => 'تسعير بالأوردر';
@@ -968,6 +975,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deliveryTime => 'وقت التوصيل للعميل';
 
   @override
+  String get customerArrivalTime => 'وقت الوصول للعميل';
+
+  @override
   String get returnLeg => 'الرجوع (عميل ← مارت)';
 
   @override
@@ -1034,6 +1044,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get noOrdersThisDay => 'لا توجد أوردرات مسجلة في هذا اليوم';
+
+  @override
+  String get completedOrdersTitle => 'الأوردرات المكتملة';
+
+  @override
+  String get noCompletedOrdersThisDay => 'لا توجد أوردرات مكتملة في هذا اليوم';
+
+  @override
+  String get noTotalOrdersThisDay =>
+      'لا توجد أوردرات مكتملة أو مرتجعة أو ملغية في هذا اليوم';
 
   @override
   String get deleteWeekTitle => 'حذف الأسبوع؟';
@@ -1714,4 +1734,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkForUpdates => 'التحقق من التحديثات';
+
+  @override
+  String get postUpdateWelcomeTitle => 'أي خدمة يا اخواتي مغربي وأبانوب';
+
+  @override
+  String get postUpdateWelcomeDone => 'خلصانة';
 }

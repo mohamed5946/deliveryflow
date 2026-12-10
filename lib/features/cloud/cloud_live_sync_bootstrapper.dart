@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/cloud/cloud_live_sync.dart';
 import '../../core/cloud/cloud_providers.dart';
 import '../../core/providers.dart';
+import '../../theme/design_system.dart';
 import 'cloud_download_apply.dart';
 
 class CloudLiveSyncBootstrapper extends ConsumerStatefulWidget {
@@ -98,7 +99,7 @@ class _CloudLiveSyncBootstrapperState
       final retry = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => GlassAlertDialog(
           title: const Text('المزامنة المباشرة توقفت'),
           content: Text(
             'حدث خطأ أثناء المزامنة التلقائية:\n\n${failure.reason}\n\n'

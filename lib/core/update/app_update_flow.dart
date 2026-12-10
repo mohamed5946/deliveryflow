@@ -180,7 +180,12 @@ class AppUpdateFlow {
 class AppUpdateLaunchCheck extends StatefulWidget {
   final AppUpdateFlow flow;
 
-  const AppUpdateLaunchCheck({super.key, required this.flow});
+  /// v27.41: awaited before the update check so launch dialogs
+  /// never stack — the one-time post-update welcome
+  /// (post_update_welcome.dart) runs first, then the check.
+  final Future<void> Function(BuildContext context)? beforeCheck;
+
+  const AppUpdateLaunchCheck({super.key, required this.flow, this.beforeCheck});
 
   @override
   State<AppUpdateLaunchCheck> createState() => _AppUpdateLaunchCheckState();
@@ -192,9 +197,11 @@ class _AppUpdateLaunchCheckState extends State<AppUpdateLaunchCheck> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (_started || !mounted) return;
       _started = true;
+      await widget.beforeCheck?.call(context);
+      if (!mounted) return;
       widget.flow.checkOnLaunch(context);
     });
   }

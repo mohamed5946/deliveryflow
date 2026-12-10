@@ -15,14 +15,23 @@ import '../../theme/page_transitions.dart';
 import '../../theme/pressable.dart';
 import '../daily_orders/order_detail_screen.dart';
 
-/// Drill-down: all orders of a single day from the history week view.
+/// Drill-down: the orders of a single day — all of them from the
+/// history week view, or one slice of them from the dashboard
+/// cards (v27.41 item 7: [DayOrdersFilter.completed] for the
+/// Complete card, [DayOrdersFilter.total] for the Total card).
+/// One screen, one filter parameter — no separate list screens.
 ///
 /// Tapping a row opens the full [OrderDetailScreen] (map, times,
 /// distances) — the detail UI is reused, not duplicated.
 class DayOrdersScreen extends ConsumerWidget {
   final String dateKey;
+  final DayOrdersFilter filter;
 
-  const DayOrdersScreen({super.key, required this.dateKey});
+  const DayOrdersScreen({
+    super.key,
+    required this.dateKey,
+    this.filter = DayOrdersFilter.all,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,28 +46,52 @@ class DayOrdersScreen extends ConsumerWidget {
     ref.watch(dataVersionProvider);
     final day = WeekCalendar.parseDateKey(dateKey);
     final record = db.orderRecord(dateKey);
-    final entries =
+    final allEntries =
         List<OrderEntry>.from(record?.entries ?? [])
           ..sort((a, b) =>
               a.timestampMillis.compareTo(b.timestampMillis));
+    // v27.41: the dashboard cards open this same list filtered —
+    // Complete = completed only, Total = completed + returned +
+    // cancelled; history keeps every entry.
+    final entries = filterDayOrders(allEntries, filter);
     // v26: a day can hold a bulk count with no detailed entries.
-    final bulkCount = record?.completedOrders ?? 0;
+    // The undetailed remainder counts as completed (hence inside
+    // both the Complete and Total card numbers) but has no entry
+    // to list, so filtered lists surface it as a note instead of
+    // silently disagreeing with the card that opened them.
+    final countReturnedAsNormal = ref.watch(
+        settingsProvider.select((s) => s.countReturnedAsNormal));
+    final tallies = daySummaryTallies(record,
+        countReturnedAsNormal: countReturnedAsNormal);
+    final undetailed = tallies.completed -
+        allEntries.where((e) => e.status == 3).length;
+    final showUndetailedNote =
+        filter != DayOrdersFilter.all && undetailed > 0;
+    final dateLabel = DateFormat.yMMMd(loc).format(day);
+    final title = switch (filter) {
+      DayOrdersFilter.all =>
+        '${DateFormat.EEEE(loc).format(day)} • $dateLabel',
+      DayOrdersFilter.completed =>
+        '${l10n.completedOrdersTitle} • $dateLabel',
+      DayOrdersFilter.total => '${l10n.totalOrders} • $dateLabel',
+    };
 
     return GlassScaffold(
       appBar: AppBar(
-        title: Text(
-          '${DateFormat.EEEE(loc).format(day)} • ${DateFormat.yMMMd(loc).format(day)}',
-        ),
+        title: Text(title),
       ),
       body: entries.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: bulkCount > 0
+                // No listable entries, but the day still holds an
+                // undetailed remainder — it is inside the Complete
+                // and Total counts, so say so instead of "none".
+                child: undetailed > 0
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('$bulkCount',
+                          Text('$undetailed',
                               style: text.displaySmall?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: scheme.primary)),
@@ -66,7 +99,7 @@ class DayOrdersScreen extends ConsumerWidget {
                           Text(l10n.ordersLabel, style: text.bodyMedium),
                           const SizedBox(height: 8),
                           Text(
-                            l10n.ordersWithoutDetails(bulkCount),
+                            l10n.ordersWithoutDetails(undetailed),
                             textAlign: TextAlign.center,
                             style: text.bodySmall?.copyWith(
                                 color: scheme.onSurface
@@ -75,7 +108,13 @@ class DayOrdersScreen extends ConsumerWidget {
                         ],
                       )
                     : Text(
-                        l10n.noOrdersThisDay,
+                        switch (filter) {
+                          DayOrdersFilter.all => l10n.noOrdersThisDay,
+                          DayOrdersFilter.completed =>
+                            l10n.noCompletedOrdersThisDay,
+                          DayOrdersFilter.total =>
+                            l10n.noTotalOrdersThisDay,
+                        },
                         textAlign: TextAlign.center,
                         style: text.bodyMedium?.copyWith(
                           color: scheme.onSurface.withValues(alpha: 0.6),
@@ -85,9 +124,26 @@ class DayOrdersScreen extends ConsumerWidget {
             )
           : StaggeredList(
               padding: GlassTokens.screenPadding,
-              itemCount: entries.length,
+              itemCount: entries.length + (showUndetailedNote ? 1 : 0),
               itemBuilder: (ctx, i) {
-                final entry = entries[i];
+                // v27.41: the undetailed remainder rides along as
+                // the first (staggered) row of a filtered list —
+                // counted in the card, just not listable.
+                if (showUndetailedNote && i == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      l10n.ordersWithoutDetails(undetailed),
+                      style: text.bodySmall?.copyWith(
+                        color:
+                            scheme.onSurface.withValues(alpha: 0.6),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                }
+                final entry =
+                    entries[i - (showUndetailedNote ? 1 : 0)];
                 final time = DateFormat.Hm(loc).format(
                   DateTime.fromMillisecondsSinceEpoch(
                       entry.timestampMillis),
@@ -99,8 +155,9 @@ class DayOrdersScreen extends ConsumerWidget {
                   3 => (l10n.statusCompleted, Colors.green),
                   // v27.40: a returned order reads yellow, a cancelled
                   // one grey — the same colors as the detail screen.
+                  // v27.41: cancelled-returning (6) reads ملغي too.
                   4 => (l10n.statusReturned, Colors.amber.shade700),
-                  5 => (l10n.statusCancelled, Colors.grey),
+                  5 || 6 => (l10n.statusCancelled, Colors.grey),
                   _ => (
                       l10n.statusPending,
                       scheme.onSurface.withValues(alpha: 0.55)
@@ -262,7 +319,7 @@ class DayOrdersScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.deleteOrderTitle),
         content: Text(l10n.deleteOrderConfirm),
         actions: [

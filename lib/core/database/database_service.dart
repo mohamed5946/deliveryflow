@@ -379,8 +379,10 @@ class DatabaseService {
       for (final entry in record.entries) {
         // v27.40: a returned order completed its trip first, so its
         // legs are real riding history and count here exactly like a
-        // completed order's. (A cancelled order never completed, so
-        // its legs stay out.)
+        // completed order's. (A cancelled order — terminal 5 or
+        // still-returning 6 — never completed, so its legs stay
+        // out; v27.41 keeps that rule for the cancelled return
+        // trip too.)
         if (!entry.isCompleted && !entry.isReturned) continue;
         if (entry.gpsKmOut > 0 && entry.outgoingDurationSec > 0) {
           legs.add((
@@ -546,13 +548,26 @@ class DatabaseService {
     final idx = record.entries.indexWhere((e) => e.id == entryId);
     if (idx < 0) return;
     final entry = record.entries[idx];
-    // v27.40: returned/cancelled are terminal states reached only
-    // through markOrderReturned/markOrderCancelled, which keep the
-    // stored day total exact. A direct status write here would
-    // silently desync the total, so it throws.
-    if (status != null && (status == 4 || status == 5)) {
+    // v27.40/v27.41: returned (4), cancelled (5) and
+    // cancelled-returning (6) are reached only through
+    // markOrderReturned/markOrderCancelled/finishCancelledReturn,
+    // which keep the stored day total exact. A direct status
+    // write here would silently desync the total, so it throws.
+    if (status != null && (status == 4 || status == 5 || status == 6)) {
       throw ArgumentError(
-        'Use markOrderReturned/markOrderCancelled to return or cancel an order',
+        'Use markOrderReturned/markOrderCancelled/'
+        'finishCancelledReturn to return or cancel an order',
+      );
+    }
+    // v27.41 transition guard: once an order is cancelled-returning
+    // (6) the ONLY way out is finishCancelledReturn (6 -> 5) — it
+    // can never be completed (6 -> 3), sent back to the customer
+    // or otherwise revived by a direct write. Terminal states
+    // (4/5) likewise never transition again.
+    if (status != null && status != entry.status && entry.status >= 4) {
+      throw StateError(
+        'Order $entryId is in status ${entry.status}; '
+        'status $status is not a legal transition',
       );
     }
     // v27 count-on-start: remember whether this entry was still pending
@@ -620,7 +635,9 @@ class DatabaseService {
   /// counting setting (v27.40: a returned/cancelled entry contributes
   /// only when count-returned-as-normal is ON — with it OFF the total
   /// already dropped when the order was returned/cancelled, so
-  /// deleting it must not drop it again).
+  /// deleting it must not drop it again; v27.41: a
+  /// cancelled-returning entry (6) never contributes — its total
+  /// already dropped at the cancel — so deleting it drops nothing).
   Future<void> deleteOrderEntry({
     required String dateKey,
     required String entryId,
@@ -652,69 +669,160 @@ class DatabaseService {
     required String dateKey,
     required String entryId,
   }) async {
-    await _moveOrderToTerminalStatus(
+    await _transitionOrderStatus(
       dateKey: dateKey,
       entryId: entryId,
-      fromStatus: 3,
+      fromStatuses: const {3},
       toStatus: 4,
       action: 'returned',
     );
   }
 
-  /// Cancels an order that arrived at the customer (status 2 -> 5,
-  /// ملغي). Same counting rule as [markOrderReturned], and the same
-  /// distance rule: the order's driven km (out and back) stays in
-  /// the day totals.
+  /// Cancels a live order (v27.41: status 1 or 2 -> 6,
+  /// cancelled-returning). The order is cancelled from this moment
+  /// — it leaves the counted total/pay and displays as ملغي — but
+  /// the return trip to the mart still runs and is tracked; it
+  /// becomes terminal cancelled (5) only on arrival, via
+  /// [finishCancelledReturn]. Cancelling from the outgoing leg
+  /// (1) finalizes that leg here (the tracking service passes the
+  /// measured km/duration/route); cancelling from the return leg
+  /// (2) passes nothing — the ongoing return progress is kept.
+  /// The stored day total drops by 1 at the cancel even when
+  /// count-returned-as-normal is ON (status 6 never counts); it
+  /// comes back at 6 -> 5 if the setting is still ON then.
   Future<void> markOrderCancelled({
     required String dateKey,
     required String entryId,
+    int? deliveredTimeMillis,
+    double? gpsKmOut,
+    int? outgoingDurationSec,
+    List<double>? routeOutLat,
+    List<double>? routeOutLng,
+    List<double>? roadOutLat,
+    List<double>? roadOutLng,
   }) async {
-    await _moveOrderToTerminalStatus(
+    if (gpsKmOut != null && gpsKmOut < 0) {
+      throw ArgumentError('Distance cannot be negative');
+    }
+    await _transitionOrderStatus(
       dateKey: dateKey,
       entryId: entryId,
-      fromStatus: 2,
-      toStatus: 5,
-      action: 'cancelled',
+      fromStatuses: const {1, 2},
+      toStatus: 6,
+      action: 'cancelled (return trip running)',
+      apply: (entry) {
+        if (deliveredTimeMillis != null) {
+          entry.deliveredTimeMillis = deliveredTimeMillis;
+        }
+        if (gpsKmOut != null) entry.gpsKmOut = gpsKmOut;
+        if (outgoingDurationSec != null) {
+          entry.outgoingDurationSec = outgoingDurationSec;
+        }
+        if (routeOutLat != null) entry.routeOutLat = routeOutLat;
+        if (routeOutLng != null) entry.routeOutLng = routeOutLng;
+        if (roadOutLat != null) entry.roadOutLat = roadOutLat;
+        if (roadOutLng != null) entry.roadOutLng = roadOutLng;
+      },
     );
   }
 
-  /// Shared return/cancel transition: validates the from-status
-  /// (anything else throws — a pending order cannot be returned, a
-  /// completed order cannot be cancelled), flips the status, drops
-  /// the stored day total by 1 only when the entry was counted AND
-  /// the count-returned-as-normal setting is OFF, then saves and
-  /// notifies.
-  Future<void> _moveOrderToTerminalStatus({
+  /// Finishes a cancelled order's return trip at the mart
+  /// (v27.41: status 6 -> 5, terminal cancelled — NEVER completed).
+  /// The tracking service passes the finalized return leg
+  /// (km/duration/route, GPS or auto-arrival frozen values); a
+  /// manual-km finish passes no GPS km, so the manually entered
+  /// kmBack stays effective. Only now does the order enter the
+  /// cancelled counter, the display Total and the distance bonus.
+  Future<void> finishCancelledReturn({
     required String dateKey,
     required String entryId,
-    required int fromStatus,
+    int? martArrivedTimeMillis,
+    int? timestampMillis,
+    double? gpsKmBack,
+    int? returnDurationSec,
+    List<double>? routeBackLat,
+    List<double>? routeBackLng,
+    List<double>? roadBackLat,
+    List<double>? roadBackLng,
+  }) async {
+    if (gpsKmBack != null && gpsKmBack < 0) {
+      throw ArgumentError('Distance cannot be negative');
+    }
+    await _transitionOrderStatus(
+      dateKey: dateKey,
+      entryId: entryId,
+      fromStatuses: const {6},
+      toStatus: 5,
+      action: 'cancelled (arrived at mart)',
+      apply: (entry) {
+        if (martArrivedTimeMillis != null) {
+          entry.martArrivedTimeMillis = martArrivedTimeMillis;
+        }
+        if (timestampMillis != null) {
+          entry.timestampMillis = timestampMillis;
+        }
+        if (gpsKmBack != null) entry.gpsKmBack = gpsKmBack;
+        if (returnDurationSec != null) {
+          entry.returnDurationSec = returnDurationSec;
+        }
+        if (routeBackLat != null) entry.routeBackLat = routeBackLat;
+        if (routeBackLng != null) entry.routeBackLng = routeBackLng;
+        if (roadBackLat != null) entry.roadBackLat = roadBackLat;
+        if (roadBackLng != null) entry.roadBackLng = roadBackLng;
+      },
+    );
+  }
+
+  /// Shared guarded status transition (return / cancel /
+  /// finish-cancelled-return): validates the from-status (anything
+  /// else throws — a pending order cannot be returned, a completed
+  /// order cannot be cancelled, a cancelled-returning order can
+  /// only finish as cancelled), applies the optional leg fields,
+  /// flips the status, and re-balances the stored day total by
+  /// comparing countsForPay before/after under the current
+  /// setting — so the total is exact for every combination
+  /// (3 -> 4 and 1/2 -> 6 drop it when the order stops counting,
+  /// 6 -> 5 restores it when count-returned-as-normal is ON).
+  /// Then saves, logs the transition and notifies.
+  Future<void> _transitionOrderStatus({
+    required String dateKey,
+    required String entryId,
+    required Set<int> fromStatuses,
     required int toStatus,
     required String action,
+    void Function(OrderEntry entry)? apply,
   }) async {
     final record = _orders.get(dateKey);
     if (record == null) return;
     final idx = record.entries.indexWhere((e) => e.id == entryId);
     if (idx < 0) return;
     final entry = record.entries[idx];
-    if (entry.status != fromStatus) {
+    final fromStatus = entry.status;
+    if (!fromStatuses.contains(fromStatus)) {
       throw StateError(
         'Cannot mark order $entryId as $action: status is '
-        '${entry.status}, expected $fromStatus',
+        '$fromStatus, expected one of $fromStatuses',
       );
     }
     final wasCounted =
         countsForPay(entry, settings.countReturnedAsNormal);
+    apply?.call(entry);
     entry.status = toStatus;
-    if (wasCounted && !settings.countReturnedAsNormal) {
+    final nowCounted =
+        countsForPay(entry, settings.countReturnedAsNormal);
+    if (wasCounted && !nowCounted) {
       record.completedOrders =
           (record.completedOrders - 1).clamp(0, 1 << 30);
+    } else if (!wasCounted && nowCounted) {
+      record.completedOrders = record.completedOrders + 1;
     }
     record.updatedAtMillis = DateTime.now().millisecondsSinceEpoch;
     await record.save();
     _log?.info(
       AppLogCategory.orders,
       'Order $action: entry $entryId on $dateKey '
-      '(day total now ${record.completedOrders})',
+      '(status $fromStatus -> $toStatus, '
+      'day total now ${record.completedOrders})',
     );
     _notifyDayChanged(dateKey);
   }
@@ -722,7 +830,10 @@ class DatabaseService {
   /// Flips the "returned/cancelled count like normal" setting and
   /// keeps every stored day total exact: turning it ON adds 1 per
   /// returned/cancelled entry on each day (they start counting);
-  /// turning it OFF subtracts 1 per such entry (they stop). Call
+  /// turning it OFF subtracts 1 per such entry (they stop). A
+  /// cancelled-returning entry (6) is never adjusted here — it
+  /// counts under neither setting; finishCancelledReturn adds it
+  /// back at 6 -> 5 when the setting is ON at that moment. Call
   /// this instead of writing the setting directly — a plain field
   /// write would leave stored totals stale by the number of
   /// already-returned/cancelled orders.
@@ -1188,11 +1299,12 @@ class DatabaseService {
       }
       totalKmOut += kmOut;
       totalKmBack += kmBack;
-      // v27.5 bonuses for the day. Distance: only a COMPLETED order
-      // has a finalized round-trip distance to tier against (count-only
-      // entries complete with 0 km, so they earn none). Manual: counts
-      // for every counted order (status >= 1), independent of the
-      // distance-bonus flag.
+      // v27.5 bonuses for the day. Distance (v27.41): every TERMINAL
+      // order — completed, returned or cancelled — has a finalized
+      // driven distance to tier against and earns it ALWAYS, outside
+      // the count-returned-as-normal gate (count-only entries
+      // complete with 0 km, so they earn none). Manual: counts for
+      // every counted order, independent of the distance-bonus flag.
       var dayDistanceBonus = 0.0;
       var dayManualBonus = 0.0;
       var dayFlatBonus = 0.0;
@@ -1201,42 +1313,45 @@ class DatabaseService {
       // (bonusInstantMillis), not the day, not today's settings.
       // Same-day orders on either side of a set/delete therefore
       // split correctly. Counted = countsForPay (v27.40): status
-      // >= 1 and not returned/cancelled, plus returned/cancelled
-      // when the count-returned-as-normal setting is ON — exactly
-      // the completedOrders counting rule (see update/delete/
-      // markOrderReturned/markOrderCancelled). The per-order price
-      // (v27.40) resolves the same way, per order, against its own
-      // creation instant; bonuses apply on top in both modes.
+      // 1-3, plus returned/cancelled when the count-returned-as-
+      // normal setting is ON — exactly the completedOrders
+      // counting rule (see update/delete/markOrderReturned/
+      // markOrderCancelled). The per-order price (v27.40) resolves
+      // per order too, but since v27.41 against its PICKUP instant
+      // (priceInstantMillis, creation fallback) — bonuses are NOT
+      // retimed. v27.41: the distance bonus sits OUTSIDE the
+      // countsForPay gate: completed, returned and cancelled earn
+      // it alike, setting ON or OFF; flat/manual/order-price stay
+      // behind the gate exactly as before.
       var countedEntries = 0;
+      var terminalEntries = 0;
       var dayOrderEarnings = 0.0;
       final countReturnedAsNormal = settings.countReturnedAsNormal;
       final perOrderPricing = settings.perOrderPricingEnabled;
       for (final e in order?.entries ?? const <OrderEntry>[]) {
-        if (!countsForPay(e, countReturnedAsNormal)) continue;
-        countedEntries++;
-        dayFlatBonus += settings.flatBonusAt(e.bonusInstantMillis);
-        if (perOrderPricing) {
-          dayOrderEarnings +=
-              settings.orderPriceAt(e.bonusInstantMillis) ?? 0;
-        }
-        if (e.manualBonusEgp > 0) {
-          dayManualBonus += e.manualBonusEgp;
-        }
-        // Distance bonus needs a FINALIZED round-trip: a completed
-        // order, or — when returned/cancelled count as normal — a
-        // returned one (it completed delivery before being
-        // returned, so its out+back distance is final). A cancelled
-        // order never completed, so its return leg was never
-        // finalized as a delivery return: no distance bonus, though
-        // its driven km still counts in the day totals (v27.40).
-        if ((e.isCompleted ||
-                (countReturnedAsNormal && e.isReturned)) &&
+        if (e.isTerminal) terminalEntries++;
+        // Distance bonus needs a FINALIZED trip: a terminal order
+        // (completed/returned/cancelled — isTerminal). A
+        // still-running cancelled return trip (status 6) is not
+        // terminal, so no bonus lands on a half-driven return leg;
+        // it earns once the order reaches cancelled (5).
+        if (e.isTerminal &&
             settings.distanceBonusEnabledForOrder(
                 e.bonusInstantMillis, e.dateKey)) {
           dayDistanceBonus += distanceBonusFor(
               e.effectiveKmTotal,
               settings.distancePeriodAt(e.bonusInstantMillis)?.tiers ??
                   const []);
+        }
+        if (!countsForPay(e, countReturnedAsNormal)) continue;
+        countedEntries++;
+        dayFlatBonus += settings.flatBonusAt(e.bonusInstantMillis);
+        if (perOrderPricing) {
+          dayOrderEarnings +=
+              settings.orderPriceAt(e.priceInstantMillis) ?? 0;
+        }
+        if (e.manualBonusEgp > 0) {
+          dayManualBonus += e.manualBonusEgp;
         }
       }
       // Legacy fallback: counted orders with NO entry record at all
@@ -1254,9 +1369,20 @@ class DatabaseService {
               unattributed * (settings.orderPriceAt(dayEnd) ?? 0);
         }
       }
+      // v27.41 display "Total" for the day: terminal entries
+      // (completed+returned+cancelled) plus the same undetailed
+      // remainder the legacy fallback above uses (effective orders
+      // — cloud override when applied — minus counted entries,
+      // clamped at 0), so bulk/legacy and manager-edited days are
+      // not undercounted. Pending/in-progress stay out. Display
+      // only: `orders`/totalOrders (pay) are untouched.
+      final dayOrdersAll =
+          terminalEntries + (unattributed > 0 ? unattributed : 0);
       // v27.35 cloud override (continued): the entry-derived bonuses
       // above give way to the cloud's values for override days, so
-      // the day's pay matches the manager's edit exactly.
+      // the day's pay matches the manager's edit exactly. (The
+      // override carries no returned/cancelled split, so an
+      // override day's distance bonus is the cloud's value as-is.)
       if (hasOverride) {
         dayDistanceBonus = overrideDistanceBonus;
         dayManualBonus = overrideManualBonus;
@@ -1279,6 +1405,7 @@ class DatabaseService {
       breakdown.add(DayBreakdown(
         dateKey: key,
         orders: orders,
+        ordersAll: dayOrdersAll,
         workMinutes: effMinutes,
         plannedHours: planned,
         isWorkingDay: isWorking,
@@ -1352,7 +1479,9 @@ class DatabaseService {
       {required String Function(String) dayLabel}) {
     final b = StringBuffer();
     b.writeln('${r.weekStartKey} – ${r.weekEndKey}');
-    b.writeln('Orders: ${r.totalOrders}');
+    // v27.41 item 6: shared summary shows the display Total
+    // (returned/cancelled included), like every other total.
+    b.writeln('Orders: ${r.totalOrdersAll}');
     b.writeln('Hours: ${WeekCalendar.formatHours(r.totalRecordedHours)}');
     if (r.averageOrdersPerWorkingDay != null) {
       b.writeln(

@@ -23,7 +23,11 @@ class PdfDayRow {
   final String weekdayLabel;
   final String dateLabel;
   final bool isDayOff;
-  final int orders;
+
+  /// v27.41 item 6: the day's display Total (completed +
+  /// returned + cancelled + undetailed) — the PDF orders column.
+  /// Earnings below still resolve from the PAY count.
+  final int ordersAll;
   final double km;
   final double hours;
   final double earnings;
@@ -32,7 +36,7 @@ class PdfDayRow {
     required this.weekdayLabel,
     required this.dateLabel,
     required this.isDayOff,
-    required this.orders,
+    required this.ordersAll,
     required this.km,
     required this.hours,
     required this.earnings,
@@ -45,7 +49,9 @@ class PdfWeekSection {
   final String weekStartKey;
   final String rangeLabel;
   final List<PdfDayRow> days;
-  final int totalOrders;
+
+  /// v27.41: display Total for the week (see [PdfDayRow.ordersAll]).
+  final int totalOrdersAll;
   final double totalKm;
   final double totalHours;
   final double totalEarnings;
@@ -62,7 +68,7 @@ class PdfWeekSection {
     required this.weekStartKey,
     required this.rangeLabel,
     required this.days,
-    required this.totalOrders,
+    required this.totalOrdersAll,
     required this.totalKm,
     required this.totalHours,
     required this.totalEarnings,
@@ -84,7 +90,9 @@ class PdfWeekOption {
 
 class PastWeeksReportData {
   final List<PdfWeekSection> weeks;
-  final int totalOrders;
+
+  /// v27.41: Σ display Totals of the exported weeks.
+  final int totalOrdersAll;
   final double totalKm;
   final double totalHours;
   final double totalEarnings;
@@ -92,7 +100,7 @@ class PastWeeksReportData {
 
   const PastWeeksReportData({
     required this.weeks,
-    required this.totalOrders,
+    required this.totalOrdersAll,
     required this.totalKm,
     required this.totalHours,
     required this.totalEarnings,
@@ -190,14 +198,14 @@ class PastWeeksReportBuilder {
         weekStartKey: report.weekStartKey,
         rangeLabel: '${dateFmt.format(start)} – ${dateFmt.format(end)}',
         days: rows,
-        totalOrders: report.totalOrders,
+        totalOrdersAll: report.totalOrdersAll,
         totalKm: report.totalKm,
         totalHours: report.totalRecordedHours,
         totalEarnings: weekEarnings,
         manualBonusTotal: report.totalManualBonus,
         flatBonusTotal: report.totalFlatBonus,
       ));
-      grandOrders += report.totalOrders;
+      grandOrders += report.totalOrdersAll;
       grandKm += report.totalKm;
       grandHours += report.totalRecordedHours;
       grandEarnings += weekEarnings;
@@ -205,7 +213,7 @@ class PastWeeksReportBuilder {
 
     return PastWeeksReportData(
       weeks: sections,
-      totalOrders: grandOrders,
+      totalOrdersAll: grandOrders,
       totalKm: grandKm,
       totalHours: grandHours,
       totalEarnings: grandEarnings,
@@ -228,13 +236,15 @@ class PastWeeksReportBuilder {
       date: date,
       today: today,
     );
+    // Pay count drives the day's earnings and paid-day fixed pay;
+    // the printed orders column is the display Total (v27.41).
     final orders = d.orders ?? 0;
     final paid = orders >= 1;
     return PdfDayRow(
       weekdayLabel: DateFormat.EEEE(locale).format(date),
       dateLabel: DateFormat.MMMd(locale).format(date),
       isDayOff: status == DayStatus.dayOff,
-      orders: orders,
+      ordersAll: d.ordersAll,
       km: d.kmTotal,
       hours: d.workMinutes / 60.0,
       // v27.5: day earnings carry the day's distance + manual bonuses,

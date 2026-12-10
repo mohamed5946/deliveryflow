@@ -1,6 +1,7 @@
 import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/design_system.dart';
 import 'app_update.dart';
 
 /// v27.37: the Software Update screen, replicating the user's iOS
@@ -93,13 +94,16 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
 
   Future<void> _pickAutoCheck() async {
     final l10n = AppLocalizations.of(context);
-    final picked = await showModalBottomSheet<bool>(
+    final picked = await showGlassBottomSheet<bool>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
+      // v27.41: glass sheet (was opaque white). The screen itself
+      // keeps its iOS-replica look; the floating sheet is glass
+      // like every other sheet in the app.
+      builder: (ctx) => Glass(
+        blur: true,
+        borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(GlassTokens.radiusL)),
+        child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,6 +127,7 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
             _autoCheckOption(ctx, false, l10n.updateAutoCheckOff),
             const SizedBox(height: 12),
           ],
+        ),
         ),
       ),
     );
@@ -148,7 +153,7 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.updateErrorTitle),
         content: Text(reason),
         actions: [
@@ -165,7 +170,7 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
     final l10n = AppLocalizations.of(context);
     final open = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.updatePermissionTitle),
         content: Text(l10n.updatePermissionBody),
         actions: [

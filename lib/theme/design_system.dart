@@ -11,16 +11,116 @@ import 'app_theme.dart';
 import 'pressable.dart';
 
 /// Central design tokens for the Liquid Glass aesthetic.
+///
+/// v27.41 (item 8): unified on the PlayHub v1.3.2 `Glass` widget
+/// structure, then tuned to Apple's system-glass degree at
+/// Mohamed's request (buttons/surfaces must read MORE as glass):
+/// - blur sigma 28, applied ONLY to floating surfaces (nav bar,
+///   dialogs, sheets, menus/overlays, floating banners). Scrolling
+///   list cards keep the translucent fill WITHOUT a BackdropFilter
+///   — blur over a scrolling list is the main jank source and the
+///   fill alone reads as glass over the aurora.
+/// - fill: 3-stop vertical gradient with a brighter top sheen
+///   (specular light catch) falling to a more transparent base:
+///   dark white .10 → .045 → .02 (tinted .18 → .08 → .04), light
+///   white .30 → .16 → .09 (tinted .26 → .15 → .09). More
+///   transparent than the PlayHub values so content behind the
+///   glass stays visible; the strong blur keeps text contrast.
+/// - rim: bright specular hairline — dark white .22, light
+///   primary blue .26 (white is invisible on near-white). Radius
+///   22 default, 16 menus/overlays, 30 dialog body; shadow black
+///   .35, blur 28, offset (0, 14), painted OUTSIDE the clip;
+///   light shadow black .16 (a .35 shadow on light reads as dirt).
+/// - dialogs/sheets are two-layer, Apple presentation style:
+///   full-screen backdrop blur sigma 20 over a light black .32
+///   barrier (dim light enough that the blur reads), body
+///   Glass(blur: true, radius 30, navy tint in dark).
 abstract class GlassTokens {
-  static const double radiusL = 24;
-  static const double radiusM = 18;
-  static const double radiusS = 12;
+  static const double radiusL = 22;
+  static const double radiusM = 16;
+  static const double radiusS = 10;
 
-  static const double blurSigma = 12;
+  /// Dialog body radius (PlayHub).
+  static const double radiusDialog = 30;
+
+  /// Floating nav-bar pill radius (Mohamed's pill rule).
+  static const double radiusNav = 30;
+
+  /// BackdropFilter sigma for floating glass (Apple degree).
+  static const double blurSigma = 28;
+
+  /// Full-screen backdrop blur behind a dialog body.
+  static const double dialogBackdropSigma = 20;
+
+  /// Dialog/sheet barrier: black at .32 — light dim so the
+  /// sigma-20 backdrop blur reads, Apple-style.
+  static const Color dialogBarrier = Color(0x52000000);
+
+  /// Navy tint for the dialog body in dark mode (PlayHub).
+  static const Color dialogTint = Color(0xFF16283F);
 
   static const EdgeInsets cardPadding =
       EdgeInsets.symmetric(horizontal: 18, vertical: 16);
   static const EdgeInsets screenPadding = EdgeInsets.all(16);
+
+  /// Stops for the 3-color fill gradient: bright sheen at the
+  /// top edge, settling quickly to the transparent base.
+  static const List<double> fillStops = [0, 0.45, 1];
+
+  /// Vertical fill gradient colors for a glass surface.
+  /// [tint] null = plain white fill; non-null = tinted fill.
+  static List<Color> fillColors({
+    required bool isDark,
+    Color? tint,
+  }) {
+    if (isDark) {
+      return tint == null
+          ? [
+              Colors.white.withValues(alpha: 0.10),
+              Colors.white.withValues(alpha: 0.045),
+              Colors.white.withValues(alpha: 0.02),
+            ]
+          : [
+              tint.withValues(alpha: 0.18),
+              tint.withValues(alpha: 0.08),
+              tint.withValues(alpha: 0.04),
+            ];
+    }
+    return tint == null
+        ? [
+            Colors.white.withValues(alpha: 0.30),
+            Colors.white.withValues(alpha: 0.16),
+            Colors.white.withValues(alpha: 0.09),
+          ]
+        : [
+            tint.withValues(alpha: 0.26),
+            tint.withValues(alpha: 0.15),
+            tint.withValues(alpha: 0.09),
+          ];
+  }
+
+  /// Specular rim color for a glass surface.
+  static Color borderColor(bool isDark) => isDark
+      ? Colors.white.withValues(alpha: 0.22)
+      : LiquidPalette.primaryBlue.withValues(alpha: 0.26);
+
+  /// Bottom scroll clearance so the last item can scroll clear of
+  /// the floating nav pill (pill ~76 + 14 margin + breathing),
+  /// including the system gesture-bar inset the pill floats above.
+  /// Tab screens add this to their scrollable's bottom padding;
+  /// the shell itself reserves NO strip behind the pill, so
+  /// content scrolls visibly behind and around it.
+  static double navClearanceOf(BuildContext context) =>
+      96 + MediaQuery.viewPaddingOf(context).bottom;
+
+  /// Drop shadow painted OUTSIDE the clip (see [Glass]).
+  static List<BoxShadow> shadow(bool isDark) => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.16),
+          blurRadius: 28,
+          offset: const Offset(0, 14),
+        ),
+      ];
 }
 
 /// Brand palette — exact colors from the approved Arabic mockup.
@@ -63,16 +163,127 @@ abstract class LiquidPalette {
       isDark ? darkSurface : glassTint;
 }
 
-/// A translucent frosted-glass card.
+/// The PlayHub v1.3.2 glass surface, ported 1:1 in structure:
 ///
-/// Uses [BackdropFilter] blur over a semi-transparent gradient fill with a
-/// thin translucent border — the signature Liquid Glass surface.
+///   DecoratedBox(shadow) > ClipRRect > BackdropFilter(sigma 22)
+///     > Container(vertical gradient fill + border, child)
+///
+/// - The shadow lives OUTSIDE the ClipRRect. It used to sit inside
+///   the clipped Container, so the clip cut it at the corners and
+///   left dark wedges ("triangles") on the rounded corners.
+/// - No RepaintBoundary around the BackdropFilter. The old code
+///   wrapped every blur in one for performance; on Impeller that
+///   caches a stale backdrop while scrolling/animating, which is
+///   the other half of the corner-artifact bug. PlayHub has none.
+/// - The gradient is vertical (top → bottom), not diagonal.
+/// - [child] sits inside the fill Container, i.e. above the fill —
+///   text is never under the surface. (The "hidden text" complaint
+///   was fill opacity, .75–.92, not layer order.)
+///
+/// [blur] is for FLOATING surfaces only (nav bar, dialogs, sheets,
+/// menus, floating banners/panels). Scrolling list cards use
+/// blur: false — translucent fill, no BackdropFilter — which is
+/// both PlayHub's approach and the performance-safe one.
+class Glass extends StatelessWidget {
+  final Widget child;
+
+  /// Corner radius when [borderRadius] is not given (PlayHub
+  /// default 22; menus/overlays 16; dialog body 30).
+  final double radius;
+
+  /// Explicit corner radii, e.g. top-only for a bottom sheet.
+  final BorderRadiusGeometry? borderRadius;
+
+  /// Real backdrop blur (floating surfaces only).
+  final bool blur;
+
+  /// Optional fill tint (dark .16 → .05, light .30 → .16).
+  final Color? tint;
+
+  final EdgeInsetsGeometry? padding;
+
+  /// Force a dark surface in both themes. For content designed
+  /// white-on-dark (developer OTP dialog): the fill becomes the
+  /// tint (or darkSurface color) at .85 → .75 instead of the
+  /// translucent glass alphas, because white text over a .16-alpha
+  /// tint on a light background would be unreadable. This is the
+  /// one deliberately near-opaque glass surface.
+  final bool darkSurface;
+
+  const Glass({
+    super.key,
+    required this.child,
+    this.radius = GlassTokens.radiusL,
+    this.borderRadius,
+    this.blur = false,
+    this.tint,
+    this.padding,
+    this.darkSurface = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = darkSurface ||
+        Theme.of(context).brightness == Brightness.dark;
+    final corners = borderRadius ?? BorderRadius.circular(radius);
+    final surface = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: darkSurface ? null : GlassTokens.fillStops,
+          colors: darkSurface
+              ? [
+                  (tint ?? LiquidPalette.darkSurface)
+                      .withValues(alpha: 0.85),
+                  (tint ?? LiquidPalette.darkSurface)
+                      .withValues(alpha: 0.75),
+                ]
+              : GlassTokens.fillColors(isDark: isDark, tint: tint),
+        ),
+        border: Border.all(
+          color: GlassTokens.borderColor(isDark),
+          width: 1,
+        ),
+      ),
+      child: child,
+    );
+    return DecoratedBox(
+      // Shadow OUTSIDE the clip so the rounded corners cannot cut
+      // it into wedges.
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: GlassTokens.shadow(isDark),
+      ),
+      child: ClipRRect(
+        borderRadius: corners,
+        child: blur
+            ? BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: GlassTokens.blurSigma,
+                  sigmaY: GlassTokens.blurSigma,
+                ),
+                child: surface,
+              )
+            : surface,
+      ),
+    );
+  }
+}
+
+/// A translucent frosted-glass card: [Glass] with card padding and
+/// an optional tap. Cards in scrolling lists keep blur: false (the
+/// default); pass blur: true only when the card itself floats
+/// (sheet bodies, panels over the map).
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final VoidCallback? onTap;
-  final double blurSigma;
+  final bool blur;
+  final Color? tint;
 
   const GlassCard({
     super.key,
@@ -80,57 +291,18 @@ class GlassCard extends StatelessWidget {
     this.padding = GlassTokens.cardPadding,
     this.borderRadius = GlassTokens.radiusM,
     this.onTap,
-    this.blurSigma = GlassTokens.blurSigma,
+    this.blur = false,
+    this.tint,
   });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // v27.21 performance: the blur surface is cached behind a
-    // RepaintBoundary so scrolling/animating does NOT re-rasterize
-    // the backdrop blur of every visible card on every frame.
-    // No visual change: same sigma, colors, radii, padding, layout.
-    final card = RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(borderRadius),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.10),
-                      Colors.white.withValues(alpha: 0.04),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.75),
-                      Colors.white.withValues(alpha: 0.45),
-                    ],
-            ),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : scheme.primary.withValues(alpha: 0.14),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: child,
-        ),
-        ),
-      ),
+    final card = Glass(
+      radius: borderRadius,
+      blur: blur,
+      tint: tint,
+      padding: padding,
+      child: child,
     );
     if (onTap == null) return card;
     return Material(
@@ -182,8 +354,10 @@ class GlassButton extends StatelessWidget {
         (primary
             ? LiquidPalette.brandGradient
             : (isDark
-                ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.08)]
-                : [Colors.white.withValues(alpha: 0.9), Colors.white.withValues(alpha: 0.6)]));
+                ? [Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.05)]
+                // v27.41: light secondary button uses the glass
+                // fill degree, not the old near-opaque .9 → .6.
+                : [Colors.white.withValues(alpha: 0.26), Colors.white.withValues(alpha: 0.12)]));
     final foreground =
         foregroundColor ?? (primary ? Colors.white : scheme.onSurface);
     // v23: narrow phones (~360dp and below) give each button in a 2-button
@@ -196,7 +370,7 @@ class GlassButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(GlassTokens.radiusM),
         gradient: LinearGradient(colors: colors),
         border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.6),
+          color: Colors.white.withValues(alpha: isDark ? 0.35 : 0.7),
           width: 1,
         ),
         boxShadow: [
@@ -596,8 +770,8 @@ class AuroraBackground extends ConsumerWidget {
     final blobs = isDark ? preset.auroraDark : preset.auroraLight;
     final bg = isDark ? preset.bgDark : preset.bgLight;
     // Static (no animation) for maximum smoothness: the blobs are pre-blurred
-    // once and cached by the RepaintBoundary. The glass cards above still
-    // provide depth via their own backdrop blur.
+    // once and cached by the RepaintBoundary (background only — this
+    // boundary is NOT around any BackdropFilter; see Glass).
     // Dark mode: keep blobs VERY subtle so the background reads as true
     // near-black #1C1C1E (per the mockup) instead of navy blue — just a
     // hint of brand glow.
@@ -754,6 +928,12 @@ class ManualBadge extends StatelessWidget {
 }
 
 /// Floating frosted-glass bottom navigation bar.
+///
+/// v27.41: the bar IS a [Glass] with blur: true (PlayHub floats its
+/// menus/dialogs the same way; its sidebar is not glass at all, so
+/// the DF bottom bar takes the floating treatment). No
+/// RepaintBoundary around the blur, shadow outside the clip,
+/// vertical fill — see [Glass].
 class GlassNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -772,54 +952,18 @@ class GlassNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      // v27.21 performance: cache the nav-bar blur behind a
-      // RepaintBoundary (same sigma/colors/layout as before).
-      child: RepaintBoundary(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(30),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.14),
-                        Colors.white.withValues(alpha: 0.06),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.8),
-                        Colors.white.withValues(alpha: 0.55),
-                      ],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.7),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
-                  blurRadius: 28,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                for (var i = 0; i < labels.length; i++) _item(context, i),
-              ],
-            ),
-          ),
-        ),
+      child: Glass(
+        blur: true,
+        radius: GlassTokens.radiusNav,
+        padding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            for (var i = 0; i < labels.length; i++) _item(context, i),
+          ],
         ),
       ),
     );
@@ -1180,109 +1324,150 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Frosted-glass dialog — the Liquid Glass replacement for [AlertDialog].
+/// Frosted-glass dialog — the PlayHub v1.3.2 two-layer treatment:
 ///
-/// Shows [title], [content] and [actions] inside a blurred glass surface
-/// with the signature thin border and soft shadow. Backdrop is dimmed.
+///   1. a full-screen backdrop blur (sigma 20) behind the dialog,
+///      over the black .32 barrier;
+///   2. the body: Glass(blur: true, radius 30, navy tint in dark
+///      mode; plain light glass fill in light mode, where a navy
+///      tint would fight the dark text).
+///
+/// Drop-in replacement for [AlertDialog] with the same
+/// title/content/actions shape, so existing showDialog call sites
+/// keep their return values, barrierDismissible and navigator
+/// behavior untouched — only the surface changes. The backdrop
+/// layer is IgnorePointer, so taps outside the body still reach
+/// the route barrier and dismiss exactly as before.
+///
+/// Deliberately NOT built on [Dialog]: with a full-screen Stack
+/// child, Dialog's Material expands to the whole screen and
+/// absorbs every tap, so the route barrier never sees outside
+/// taps and barrier dismissal silently breaks. Returning the
+/// Stack directly lets hit testing defer to the body alone;
+/// the route barrier behind it keeps owning dismissal (and
+/// barrierDismissible: false keeps blocking it).
 class GlassDialog extends StatelessWidget {
   final Widget? title;
-  final Widget content;
+  final Widget? content;
   final List<Widget> actions;
 
   const GlassDialog({
     super.key,
     this.title,
-    required this.content,
+    this.content,
     this.actions = const [],
   });
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding:
-          const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      // v27.21 performance: cache the dialog blur behind a
-      // RepaintBoundary (same sigma/colors/layout as before).
-      child: RepaintBoundary(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(GlassTokens.radiusL),
-          child: BackdropFilter(
-          filter: ImageFilter.blur(
-              sigmaX: GlassTokens.blurSigma + 4,
-              sigmaY: GlassTokens.blurSigma + 4),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
-            decoration: BoxDecoration(
-              borderRadius:
-                  BorderRadius.circular(GlassTokens.radiusL),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        LiquidPalette.darkSurface
-                            .withValues(alpha: 0.92),
-                        LiquidPalette.darkSurface
-                            .withValues(alpha: 0.82),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.92),
-                        Colors.white.withValues(alpha: 0.78),
-                      ],
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Stack(
+      children: [
+        // Layer 1: backdrop blur behind the dialog (Apple
+        // sigma 20). IgnorePointer so barrier dismissal and
+        // barrierDismissible: false behave exactly as with
+        // AlertDialog.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: GlassTokens.dialogBackdropSigma,
+                sigmaY: GlassTokens.dialogBackdropSigma,
               ),
-              border: Border.all(
-                color: Colors.white
-                    .withValues(alpha: isDark ? 0.16 : 0.7),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black
-                      .withValues(alpha: isDark ? 0.5 : 0.18),
-                  blurRadius: 40,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (title != null) ...[
-                  DefaultTextStyle(
-                    style: text.titleLarge!.copyWith(
-                        fontWeight: FontWeight.w800),
-                    child: title!,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                content,
-                if (actions.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < actions.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        actions[i],
-                      ],
-                    ],
-                  ),
-                ],
-              ],
+              child: const ColoredBox(color: Colors.transparent),
             ),
           ),
         ),
+        // Layer 2: the glass body. AnimatedPadding mirrors
+        // Dialog's keyboard handling (viewInsets + the manual
+        // 28/24 inset); Padding/Center do not absorb hits, so
+        // taps in the inset area still reach the route barrier.
+        AnimatedPadding(
+          padding: MediaQuery.viewInsetsOf(context) +
+              const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.decelerate,
+          child: Center(
+            child: ConstrainedBox(
+              // Same width envelope as Material's AlertDialog.
+              constraints:
+                  const BoxConstraints(minWidth: 280, maxWidth: 560),
+              child: IntrinsicWidth(
+                // Material ancestor for ink/text-field content,
+                // scoped to the body only (transparency paints
+                // nothing; the Glass fill is the surface).
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Glass(
+                    blur: true,
+                    radius: GlassTokens.radiusDialog,
+                    tint: isDark ? GlassTokens.dialogTint : null,
+                    padding:
+                        const EdgeInsets.fromLTRB(22, 20, 22, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (title != null) ...[
+                          DefaultTextStyle(
+                            style: text.titleLarge!.copyWith(
+                                fontWeight: FontWeight.w800),
+                            child: title!,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        // Content is laid out exactly like
+                        // AlertDialog's default (non-scrollable):
+                        // bounded by the dialog, no extra scroll
+                        // view, so SizedBox/ListView/TextField
+                        // contents keep their sizing behavior.
+                        if (content != null)
+                          DefaultTextStyle(
+                            style: text.bodyMedium!.copyWith(
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.9),
+                            ),
+                            child: content!,
+                          ),
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          OverflowBar(
+                            alignment: MainAxisAlignment.end,
+                            spacing: 8,
+                            overflowAlignment:
+                                OverflowBarAlignment.end,
+                            children: actions,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Shows a [GlassDialog] with the standard dimmed barrier.
+/// [GlassDialog] under the name the 46 former AlertDialog call
+/// sites use, so the conversion is a pure rename with identical
+/// parameters and behavior.
+class GlassAlertDialog extends GlassDialog {
+  const GlassAlertDialog({
+    super.key,
+    super.title,
+    super.content,
+    super.actions,
+  });
+}
+
+/// Shows a [GlassDialog] with the Apple barrier (black .32 +
+/// sigma-20 backdrop blur of the whole app behind it).
 ///
 /// Uses the nearest navigator (useRootNavigator: false) so the dialog
 /// and any Navigator.pop from its actions target the SAME navigator —
@@ -1297,11 +1482,54 @@ Future<T?> showGlassDialog<T>({
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
+    barrierColor: GlassTokens.dialogBarrier,
     useRootNavigator: false,
     builder: (ctx) => GlassDialog(
       title: title,
       content: content,
       actions: actions,
+    ),
+  );
+}
+
+/// Shows a glass bottom sheet with the same Apple presentation as
+/// [showGlassDialog]: the whole app behind the sheet blurs
+/// (sigma 20) over the light black .32 barrier.
+///
+/// The blur layer overflows upward beyond the sheet bounds
+/// (Stack clip none, IgnorePointer), so the sheet keeps its
+/// natural size, drag-to-dismiss and barrier-tap behavior while
+/// the backdrop above it is blurred like a system sheet.
+Future<T?> showGlassBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    backgroundColor: Colors.transparent,
+    barrierColor: GlassTokens.dialogBarrier,
+    builder: (ctx) => Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -MediaQuery.sizeOf(ctx).height,
+          bottom: 0,
+          child: IgnorePointer(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: GlassTokens.dialogBackdropSigma,
+                sigmaY: GlassTokens.dialogBackdropSigma,
+              ),
+              child: const ColoredBox(color: Colors.transparent),
+            ),
+          ),
+        ),
+        builder(ctx),
+      ],
     ),
   );
 }

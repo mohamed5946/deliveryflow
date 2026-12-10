@@ -120,7 +120,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => GlassAlertDialog(
           title: Text(l10n.updateErrorTitle),
           content: Text(failure ?? l10n.updateErrorTitle),
           actions: [

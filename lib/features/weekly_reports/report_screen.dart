@@ -182,7 +182,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             tabIndex: 2,
             child: StaggeredScope(
               child: ListView(
-                padding: GlassTokens.screenPadding,
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
                 children: [
                   Text(range,
                       style: text.titleMedium
@@ -210,7 +210,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         Expanded(
                           child: StatTile(
                             label: l10n.totalOrders,
-                            value: '${r.totalOrders}',
+                            // v27.41 item 6: display Total —
+                            // returned/cancelled included; the pay
+                            // count stays in the salary card below.
+                            value: '${r.totalOrdersAll}',
                             icon: Icons.shopping_bag_rounded,
                             accent: LiquidPalette.skyBlue,
                           ),
@@ -377,7 +380,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             data: (p) => Column(
                               children: [
                                 _kv('${l10n.totalOrders} (${l10n.vsLastWeek})',
-                                    _delta(r.totalOrders, p.totalOrders), text),
+                                    _delta(r.totalOrdersAll, p.totalOrdersAll),
+                                    text),
                                 _kv(
                                     '${l10n.totalRecordedHours} (${l10n.vsLastWeek})',
                                     _deltaHours(r.totalRecordedHours,
@@ -488,13 +492,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       if (mounted) showTopSnackBar(context, l10n.pdfNoWeeks);
       return;
     }
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showGlassBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: GlassCard(
+            blur: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -632,7 +636,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
         final text = Theme.of(ctx).textTheme;
-        return AlertDialog(
+        return GlassAlertDialog(
           title: Row(
             children: [
               Icon(Icons.error_outline_rounded, color: scheme.error, size: 28),
@@ -937,6 +941,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 '${_fmtMoney(daysPay)} ${l10n.egpUnit}'),
             const SizedBox(height: 6),
           ],
+          // v27.41: deliberately the PAY count here — it is the
+          // salary multiplier, unlike the display Total above.
           _salaryRow(
               text,
               scheme,
@@ -1082,7 +1088,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               x: i,
               barRods: [
                 BarChartRodData(
-                  toY: (r.days[i].orders ?? 0).toDouble(),
+                  // v27.41: bars show the display Total per day.
+                  toY: r.days[i].ordersAll.toDouble(),
                   width: 16,
                   borderRadius: BorderRadius.circular(6),
                   gradient: const LinearGradient(
@@ -1193,7 +1200,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   Text(
                     d.orders == null
                         ? l10n.unrecorded
-                        : l10n.ordersCount(d.orders!),
+                        // v27.41: display Total for the day
+                        // (returned/cancelled included).
+                        : l10n.ordersCount(d.ordersAll),
                     style: text.bodySmall?.copyWith(
                         color: d.orders == null ? scheme.tertiary : null),
                   ),

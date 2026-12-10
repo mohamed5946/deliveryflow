@@ -8,15 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 /// v27.21 performance regression tests:
-/// (a) GlassCard blur is cached behind a RepaintBoundary,
+/// (a) v27.41: glass blur has NO RepaintBoundary around it
+///     (PlayHub v1.3.2 structure; the v27.21 caching law was
+///     reversed — it caused triangle artifacts),
 /// (b) displayed polylines are downsampled to <=500 points keeping
 ///     first/last (stored lists are never touched — the function
 ///     takes a list and returns a new one),
 /// (c) the frame-timing collector computes average FPS from
 ///     synthetic timings and tracks the worst frame.
 void main() {
-  group('RepaintBoundary around GlassCard blur', () {
-    testWidgets('GlassCard BackdropFilter sits under a RepaintBoundary',
+  group('No RepaintBoundary around glass blur (v27.41)', () {
+    testWidgets('GlassCard blur has no RepaintBoundary wrapper',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -30,16 +32,20 @@ void main() {
       );
       await tester.pump();
       expect(find.text('hello'), findsOneWidget);
+      // GlassCard is a scrolling-list surface: by design it uses
+      // the translucent fill without BackdropFilter (blur is only
+      // for floating surfaces). This test pins the absence of a
+      // RepaintBoundary wrapper, not the presence of blur.
       expect(
-        find.ancestor(
-          of: find.byType(BackdropFilter),
+        find.descendant(
+          of: find.byType(GlassCard),
           matching: find.byType(RepaintBoundary),
         ),
-        findsWidgets,
+        findsNothing,
       );
     });
 
-    testWidgets('GlassNavBar blur sits under a RepaintBoundary',
+    testWidgets('GlassNavBar blur has no RepaintBoundary wrapper',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -59,12 +65,13 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.byType(BackdropFilter), findsWidgets);
       expect(
-        find.ancestor(
-          of: find.byType(BackdropFilter),
+        find.descendant(
+          of: find.byType(GlassNavBar),
           matching: find.byType(RepaintBoundary),
         ),
-        findsWidgets,
+        findsNothing,
       );
     });
   });

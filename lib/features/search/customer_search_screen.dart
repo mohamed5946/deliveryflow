@@ -295,8 +295,9 @@ class _ResultsList extends ConsumerWidget {
           2 => (l10n.statusToMart, Colors.blue),
           3 => (l10n.statusCompleted, Colors.green),
           // v27.40: a returned order reads yellow, a cancelled one grey.
+          // v27.41: cancelled-returning (6) reads ملغي too.
           4 => (l10n.statusReturned, Colors.amber.shade700),
-          5 => (l10n.statusCancelled, Colors.grey),
+          5 || 6 => (l10n.statusCancelled, Colors.grey),
           _ => (
               l10n.statusPending,
               scheme.onSurface.withValues(alpha: 0.55)

@@ -140,11 +140,11 @@ void main() {
 
     // Rows keep Sun→Sat order: [0] Sunday, [1] Monday.
     final sunday = week.days[0];
-    expect(sunday.orders, 3);
+    expect(sunday.ordersAll, 3);
     // 3 orders × 10 + paid day 100 + 30 flat.
     expect(sunday.earnings, 160);
     final monday = week.days[1];
-    expect(monday.orders, 0);
+    expect(monday.ordersAll, 0);
     expect(monday.earnings, 0);
   });
 }

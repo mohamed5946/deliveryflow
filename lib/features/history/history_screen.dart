@@ -50,7 +50,7 @@ class HistoryScreen extends ConsumerWidget {
           return TabReplayScope(
             tabIndex: 3,
             child: StaggeredList(
-              padding: GlassTokens.screenPadding,
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
               itemCount: weeks.length,
               itemBuilder: (ctx, i) {
                 final startKey = weeks[i];
@@ -120,8 +120,9 @@ class HistoryScreen extends ConsumerWidget {
                                       spacing: 16,
                                       runSpacing: 4,
                                       children: [
+                                        // v27.41 item 6: display Total.
                                         _mini(l10n.totalOrders,
-                                            '${r.totalOrders}'),
+                                            '${r.totalOrdersAll}'),
                                         _mini(
                                             l10n.totalRecordedHours,
                                             WeekCalendar.formatHours(
@@ -178,7 +179,7 @@ class HistoryScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.deleteWeekTitle),
         content: Text(l10n.deleteWeekBody),
         actions: [
@@ -254,7 +255,8 @@ class _WeekDetailSheet extends ConsumerWidget {
                   Expanded(
                     child: StatTile(
                       label: l10n.totalOrders,
-                      value: '${r.totalOrders}',
+                      // v27.41 item 6: display Total.
+                      value: '${r.totalOrdersAll}',
                       icon: Icons.shopping_bag_rounded,
                       accent: LiquidPalette.skyBlue,
                     ),
@@ -309,8 +311,12 @@ class _WeekDetailSheet extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Pressable(
-        // Only days with orders are tappable.
-        onTap: (d.orders ?? 0) > 0
+        // Only days with orders are tappable. v27.41: the display
+        // Total counts too, so a returned/cancelled-only day
+        // (pay count 0 with the setting OFF) still opens its
+        // all-orders list; a still-running-only day opens via
+        // its pay count as before.
+        onTap: d.ordersAll > 0 || (d.orders ?? 0) > 0
             ? () => Navigator.of(context).push(
                   SmoothPageRoute(
                     builder: (_) => DayOrdersScreen(
@@ -335,10 +341,11 @@ class _WeekDetailSheet extends ConsumerWidget {
                   Text(
                     d.orders == null
                         ? l10n.unrecorded
-                        : '${l10n.ordersCount(d.orders!)} \u2022 ${WeekCalendar.formatHours(d.workMinutes / 60.0)}',
+                        // v27.41: display Total for the day.
+                        : '${l10n.ordersCount(d.ordersAll)} \u2022 ${WeekCalendar.formatHours(d.workMinutes / 60.0)}',
                     style: text.bodyMedium,
                   ),
-                  if ((d.orders ?? 0) > 0) ...[
+                  if (d.ordersAll > 0 || (d.orders ?? 0) > 0) ...[
                     const SizedBox(width: 4),
                     Icon(
                       Icons.chevron_right_rounded,
