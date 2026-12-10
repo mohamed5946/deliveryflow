@@ -19,6 +19,7 @@ import 'package:deliveryflow/core/cloud/cloud_types.dart';
 import 'package:deliveryflow/core/cloud/retention_logic.dart';
 import 'package:deliveryflow/core/database/database_service.dart';
 import 'package:deliveryflow/core/database/models.dart';
+import 'package:deliveryflow/core/date_time/week_calendar.dart';
 import 'package:deliveryflow/core/notifications/notification_service.dart';
 import 'package:deliveryflow/core/providers.dart';
 import 'package:deliveryflow/features/cloud/cloud_account_screen.dart';
@@ -1002,11 +1003,18 @@ void main() {
         password: 'pw123456',
         username: 'd',
       );
+      // v27.40: the queued day must be recent — the v27.35 retention
+      // rule drops summaries older than 21 days at queue time, so the
+      // old fixed 2026-10-29 rotted on 2026-11-19 and this test failed
+      // from then on (it passed on 2026-11-14, when the day was
+      // 16 days old). A relative day never rots.
+      final dayKey = WeekCalendar.dateKey(
+          DateTime.now().subtract(const Duration(days: 2)));
       backend.failWrites = true;
       await sync.queueDaySummary(
         CloudDaySummary(
           uid: me.uid,
-          dateKey: '2026-10-29',
+          dateKey: dayKey,
           ordersCount: 5,
           totalKm: 20,
           salaryTotal: 200,
@@ -1018,7 +1026,7 @@ void main() {
       expect(uploaded, 1);
       expect(sync.hasPending, isFalse);
       expect(
-        (await backend.fetchDaySummary(me.uid, '2026-10-29'))!.ordersCount,
+        (await backend.fetchDaySummary(me.uid, dayKey))!.ordersCount,
         5,
       );
     });

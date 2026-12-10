@@ -29,13 +29,20 @@ import 'package:deliveryflow/core/cloud/cloud_live_sync.dart';
 import 'package:deliveryflow/core/cloud/cloud_services.dart';
 import 'package:deliveryflow/core/cloud/cloud_types.dart';
 import 'package:deliveryflow/core/database/database_service.dart';
+import 'package:deliveryflow/core/date_time/week_calendar.dart';
 import 'package:deliveryflow/features/cloud/cloud_download_apply.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
 import 'v27_33_test.dart' show FakeCloudBackend;
 
-const _day = '2026-10-25';
+/// v27.40: the test day is always 2 days ago — the v27.35 retention
+/// rule drops detail docs older than 21 days, so the old fixed
+/// 2026-10-25 rotted on 2026-11-15 and the queue/flush tests failed
+/// from then on (they passed on 2026-11-14, when the day was 20 days
+/// old). A relative day never rots.
+String get _day =>
+    WeekCalendar.dateKey(DateTime.now().subtract(const Duration(days: 2)));
 
 CloudDaySummary cloudSummary({
   required String uid,
@@ -43,12 +50,12 @@ CloudDaySummary cloudSummary({
   double km = 0,
   double manual = 0,
   int updatedAt = 0,
-  String dateKey = _day,
+  String? dateKey,
   bool managerEdited = false,
 }) {
   var summary = buildDaySummary(
     uid: uid,
-    dateKey: dateKey,
+    dateKey: dateKey ?? _day,
     ordersCount: orders,
     totalKm: km,
     orderPrice: 10,
@@ -163,7 +170,7 @@ void main() {
       expect(applied.cloudOrders, 7);
       expect(applied.cloudEditedByManager, isTrue);
       final day = db
-          .buildWeeklyReport(DateTime(2026, 10, 25))
+          .buildWeeklyReport(WeekCalendar.parseDateKey(_day))
           .days
           .firstWhere((d) => d.dateKey == _day);
       expect(day.orders, 7);
@@ -204,7 +211,7 @@ void main() {
       backend.emitSummaries(account.uid);
       await settle();
       final day = db
-          .buildWeeklyReport(DateTime(2026, 10, 25))
+          .buildWeeklyReport(WeekCalendar.parseDateKey(_day))
           .days
           .firstWhere((d) => d.dateKey == _day);
       expect(day.orders, 6);
@@ -354,7 +361,7 @@ void main() {
       );
       // …and the driver sees the manager's values.
       final day = db
-          .buildWeeklyReport(DateTime(2026, 10, 25))
+          .buildWeeklyReport(WeekCalendar.parseDateKey(_day))
           .days
           .firstWhere((d) => d.dateKey == _day);
       expect(day.orders, 7);
