@@ -329,3 +329,111 @@ List<DistanceBonusPeriod> decodeDistancePeriods(String raw) {
     return [];
   }
 }
+
+/// One per-order price period (v27.40): orders whose creation
+/// instant falls in this time-of-day window earn [priceEgp] as
+/// their order price (instead of the daily fixed pay + fixed
+/// per-order price). Times are minutes since local midnight.
+/// [endMinutes] <= [startMinutes] wraps past midnight
+/// (e.g. 20:00–08:00 covers 20:00..24:00 and 00:00..08:00).
+/// [startMinutes] == [endMinutes] is invalid (zero-length) — the
+/// editor refuses it; [coversMinutes] treats it as empty.
+/// The price resolves against the order's creation instant
+/// (OrderEntry.bonusInstantMillis), the same moment the v27.17
+/// bonus rule uses, so an order keeps the price of the moment it
+/// was made even if the periods change later.
+class OrderPricePeriod {
+  final int startMinutes;
+  final int endMinutes;
+  final double priceEgp;
+
+  const OrderPricePeriod({
+    required this.startMinutes,
+    required this.endMinutes,
+    required this.priceEgp,
+  });
+
+  bool coversMinutes(int minutes) {
+    if (startMinutes == endMinutes) return false;
+    if (endMinutes > startMinutes) {
+      return minutes >= startMinutes && minutes < endMinutes;
+    }
+    return minutes >= startMinutes || minutes < endMinutes;
+  }
+
+  bool coversInstant(int instantMillis) {
+    final d = DateTime.fromMillisecondsSinceEpoch(instantMillis);
+    return coversMinutes(d.hour * 60 + d.minute);
+  }
+
+  Map<String, dynamic> toJson() =>
+      {'s': startMinutes, 'e': endMinutes, 'p': priceEgp};
+
+  static OrderPricePeriod fromJson(Map<String, dynamic> json) =>
+      OrderPricePeriod(
+        startMinutes: (json['s'] as num).toInt(),
+        endMinutes: (json['e'] as num).toInt(),
+        priceEgp: (json['p'] as num).toDouble(),
+      );
+}
+
+/// Mohamed's default price windows (2026-12-10): 08:00–20:00 =
+/// 61 EGP, 20:00–08:00 = 81 EGP. Together they cover the whole
+/// day, so every order has a price.
+List<OrderPricePeriod> defaultOrderPricePeriods() => const [
+      OrderPricePeriod(startMinutes: 8 * 60, endMinutes: 20 * 60, priceEgp: 61),
+      OrderPricePeriod(startMinutes: 20 * 60, endMinutes: 8 * 60, priceEgp: 81),
+    ];
+
+/// The order price active at [instantMillis] (device-local
+/// time-of-day), or null when no period covers that moment.
+/// Periods must not overlap (the editor enforces it); if they
+/// ever do, the first covering period in list order wins.
+double? resolveOrderPriceAt(
+    List<OrderPricePeriod> periods, int instantMillis) {
+  for (final p in periods) {
+    if (p.coversInstant(instantMillis)) return p.priceEgp;
+  }
+  return null;
+}
+
+/// True when two time-of-day price periods share any minute. A
+/// minute scan (1440 iterations, trivial) is used instead of
+/// interval arithmetic so midnight-wrapping periods cannot fool it.
+bool orderPricePeriodsOverlap(OrderPricePeriod a, OrderPricePeriod b) {
+  for (var m = 0; m < 24 * 60; m++) {
+    if (a.coversMinutes(m) && b.coversMinutes(m)) return true;
+  }
+  return false;
+}
+
+/// True when [candidate] overlaps any period in [periods] other
+/// than the one at [ignoreIndex] (the period being edited).
+bool orderPricePeriodOverlapsOthers(
+  List<OrderPricePeriod> periods,
+  OrderPricePeriod candidate, {
+  int ignoreIndex = -1,
+}) {
+  for (var i = 0; i < periods.length; i++) {
+    if (i == ignoreIndex) continue;
+    if (orderPricePeriodsOverlap(periods[i], candidate)) return true;
+  }
+  return false;
+}
+
+String encodeOrderPricePeriods(List<OrderPricePeriod> periods) =>
+    jsonEncode([for (final p in periods) p.toJson()]);
+
+List<OrderPricePeriod> decodeOrderPricePeriods(String raw) {
+  if (raw.isEmpty) return [];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return [];
+    return [
+      for (final p in decoded)
+        OrderPricePeriod.fromJson(Map<String, dynamic>.from(p as Map)),
+    ];
+  } catch (_) {
+    return [];
+  }
+}

@@ -536,12 +536,15 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 
   /// True when any work happened today: a work session exists, or an
-  /// order entry moved past "pending".
+  /// order entry moved past "pending" — including returned/cancelled
+  /// ones (v27.40: the driver did drive, even if the order did not
+  /// end delivered). This is a work-started check, not a pay check,
+  /// so it deliberately does NOT use the pay predicate.
   bool _workStartedToday(
       DatabaseService db, String todayKey, DailyOrderRecord? record) {
     if (db.sessionsForDate(todayKey).isNotEmpty) return true;
     final entries = record?.entries ?? const <OrderEntry>[];
-    return entries.any((e) => e.status >= 1 && e.status <= 3);
+    return entries.any((e) => e.status >= 1);
   }
 
   Widget _timeChip(

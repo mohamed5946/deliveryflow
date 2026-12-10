@@ -92,6 +92,13 @@ class LiveSyncFailure {
       distanceBonus: day.distanceBonus,
       manualBonus: day.manualBonus,
       flatBonus: day.flatBonus,
+      // v27.40: in per-order pricing mode the day's time-based
+      // earnings replace the fixed order price (and the daily fixed
+      // pay); in fixed mode the day's earnings are 0 and this stays
+      // null, so the fixed formula applies untouched.
+      orderEarnings: settings.perOrderPricingEnabled
+          ? day.orderEarnings
+          : null,
       updatedAtMillis: record.updatedAtMillis,
     );
     return (

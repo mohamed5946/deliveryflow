@@ -110,7 +110,10 @@ void main() {
     // created on demand: on Saturday today is the last row, below
     // the fold, so its element is not built until scrolled into
     // view — scroll first, exactly as a real user would.
-    await tester.scrollUntilVisible(find.text('لم يبدأ'), 200);
+    // v27.40: future working days ALSO show "not started", so on any
+    // day but Saturday several rows carry the label — scroll to the
+    // FIRST one, which is always today (past days show day-off).
+    await tester.scrollUntilVisible(find.text('لم يبدأ').first, 200);
     expect(find.text('لم يبدأ'), findsWidgets);
 
     // Go to the previous week: every day is in the past. The scroll

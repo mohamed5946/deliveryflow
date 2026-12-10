@@ -387,8 +387,13 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
   }
 
   /// How many of this day's entries are already counted toward the
-  /// day total — only entries whose delivery started count (v27).
-  int get _countedEntries => _entries.where((e) => e.status >= 1).length;
+  /// day total — entries that count for pay under the current
+  /// counting setting (v27.40: returned/cancelled count only when
+  /// count-returned-as-normal is ON).
+  int get _countedEntries => _entries
+      .where((e) => countsForPay(
+          e, ref.read(settingsProvider).countReturnedAsNormal))
+      .length;
 
   double get _kmOut => _entries.fold<double>(0, (s, e) => s + e.effectiveKmOut);
   double get _kmBack =>
@@ -639,6 +644,9 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
       1 => (l10n.statusToCustomer, Colors.orange),
       2 => (l10n.statusToMart, Colors.blue),
       3 => (l10n.statusCompleted, Colors.green),
+      // v27.40: a returned order reads yellow, a cancelled one grey.
+      4 => (l10n.statusReturned, Colors.amber.shade700),
+      5 => (l10n.statusCancelled, Colors.grey),
       _ => (l10n.statusPending, scheme.onSurface.withValues(alpha: 0.55)),
     };
 

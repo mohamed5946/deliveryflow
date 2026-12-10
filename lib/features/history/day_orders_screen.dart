@@ -97,6 +97,10 @@ class DayOrdersScreen extends ConsumerWidget {
                   1 => (l10n.statusToCustomer, Colors.orange),
                   2 => (l10n.statusToMart, Colors.blue),
                   3 => (l10n.statusCompleted, Colors.green),
+                  // v27.40: a returned order reads yellow, a cancelled
+                  // one grey — the same colors as the detail screen.
+                  4 => (l10n.statusReturned, Colors.amber.shade700),
+                  5 => (l10n.statusCancelled, Colors.grey),
                   _ => (
                       l10n.statusPending,
                       scheme.onSurface.withValues(alpha: 0.55)

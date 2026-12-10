@@ -938,18 +938,6 @@ abstract class AppLocalizations {
   /// **'Verification cancelled — the lock stays off'**
   String get appLockAuthCancelled;
 
-  /// No description provided for @liquidGlass.
-  ///
-  /// In en, this message translates to:
-  /// **'Liquid glass look (trial)'**
-  String get liquidGlass;
-
-  /// No description provided for @liquidGlassDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'A light liquid-glass touch on the nav bar and home cards only — turn it off if it ever feels slow'**
-  String get liquidGlassDesc;
-
   /// No description provided for @notificationsSection.
   ///
   /// In en, this message translates to:
@@ -1735,6 +1723,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Completed'**
   String get statusCompleted;
+
+  /// No description provided for @statusReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get statusReturned;
+
+  /// No description provided for @statusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get statusCancelled;
+
+  /// No description provided for @returnOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Return order'**
+  String get returnOrder;
+
+  /// No description provided for @cancelOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel order'**
+  String get cancelOrder;
+
+  /// No description provided for @returnOrderConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Return this order? It will count as returned, not delivered, and will not be paid.'**
+  String get returnOrderConfirm;
+
+  /// No description provided for @cancelOrderConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this order? It will stay on record as cancelled.'**
+  String get cancelOrderConfirm;
+
+  /// No description provided for @orderReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Order returned'**
+  String get orderReturned;
+
+  /// No description provided for @orderCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Order cancelled'**
+  String get orderCancelled;
+
+  /// No description provided for @perOrderPricing.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-order pricing'**
+  String get perOrderPricing;
+
+  /// No description provided for @perOrderPricingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Price each order by its time of day instead of a fixed order price and daily pay. Bonuses still apply on top.'**
+  String get perOrderPricingDesc;
+
+  /// No description provided for @countReturnedAsNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned/cancelled count as normal'**
+  String get countReturnedAsNormal;
+
+  /// No description provided for @countReturnedAsNormalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned and cancelled orders count toward pay like normal orders.'**
+  String get countReturnedAsNormalDesc;
+
+  /// No description provided for @addPricePeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Add price period'**
+  String get addPricePeriod;
+
+  /// No description provided for @editPricePeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit price period'**
+  String get editPricePeriod;
+
+  /// No description provided for @pricePeriodStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get pricePeriodStart;
+
+  /// No description provided for @pricePeriodEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get pricePeriodEnd;
+
+  /// No description provided for @pricePeriodPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get pricePeriodPrice;
+
+  /// No description provided for @pricePeriodInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and end must be different.'**
+  String get pricePeriodInvalid;
+
+  /// No description provided for @pricePeriodOverlap.
+  ///
+  /// In en, this message translates to:
+  /// **'This period overlaps another period.'**
+  String get pricePeriodOverlap;
+
+  /// No description provided for @pricePeriodInvalidPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Price must be 0 or more.'**
+  String get pricePeriodInvalidPrice;
 
   /// No description provided for @startDelivery.
   ///

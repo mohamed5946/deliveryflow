@@ -136,10 +136,15 @@ class PastWeeksReportBuilder {
   /// every week with data is included; with a Sunday date key, only
   /// that week's section is included (v27.5 single-week export) and
   /// the totals fold that week alone.
+  ///
+  /// v27.40: [perOrderPricing] switches the earnings model to the
+  /// time-based order earnings with no daily fixed pay, matching the
+  /// in-app salary card exactly.
   PastWeeksReportData build({
     required String locale,
     required double orderPrice,
     required double dailyFixedPay,
+    bool perOrderPricing = false,
     DateTime? now,
     String? onlyWeekStartKey,
   }) {
@@ -168,13 +173,16 @@ class PastWeeksReportBuilder {
             today: today,
             orderPrice: orderPrice,
             dailyFixedPay: dailyFixedPay,
+            perOrderPricing: perOrderPricing,
           ),
       ];
       // The exact WeeklyReport salary model for the week (v27.5:
       // the shared salaryTotal — orders, fixed pay, both bonuses).
+      // v27.40: per-order mode prices by time of day, no fixed pay.
       final weekEarnings = report.salaryTotal(
         orderPrice: orderPrice,
         dailyFixedPay: dailyFixedPay,
+        perOrderPricing: perOrderPricing,
       );
       final start = WeekCalendar.parseDateKey(report.weekStartKey);
       final end = WeekCalendar.parseDateKey(report.weekEndKey);
@@ -211,6 +219,7 @@ class PastWeeksReportBuilder {
     required DateTime today,
     required double orderPrice,
     required double dailyFixedPay,
+    bool perOrderPricing = false,
   }) {
     final date = WeekCalendar.parseDateKey(d.dateKey);
     final status = dayStatusFor(
@@ -230,9 +239,11 @@ class PastWeeksReportBuilder {
       hours: d.workMinutes / 60.0,
       // v27.5: day earnings carry the day's distance + manual bonuses,
       // matching the in-app salary model exactly. v27.6 adds the
-      // day's flat per-order bonuses the same way.
-      earnings: orders * orderPrice +
-          (paid ? dailyFixedPay : 0) +
+      // day's flat per-order bonuses the same way. v27.40: per-order
+      // mode uses the day's time-based order earnings and no daily
+      // fixed pay.
+      earnings: (perOrderPricing ? d.orderEarnings : orders * orderPrice) +
+          (perOrderPricing || !paid ? 0 : dailyFixedPay) +
           d.distanceBonus +
           d.manualBonus +
           d.flatBonus,

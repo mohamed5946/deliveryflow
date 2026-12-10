@@ -261,6 +261,7 @@ class CloudDaySummary {
     // see a change came from the manager. Empty = never manager-edited.
     this.editedByManagerUid = '',
     this.editedByManagerAtMillis = 0,
+    this.orderEarnings = 0,
   });
 
   final String uid;
@@ -282,6 +283,12 @@ class CloudDaySummary {
   final double distanceBonus;
   final double manualBonus;
   final double flatBonus;
+
+  /// v27.40: the day's time-based order earnings in per-order
+  /// pricing mode (0 in fixed-price mode, where [orderPrice] and
+  /// [dailyFixedPay] carry the day instead). Stored so the cloud
+  /// doc's breakdown always adds up to [salaryTotal].
+  final double orderEarnings;
 
   /// Manager-edit stamp: UID of the manager who last edited this doc
   /// ('' when never manager-edited) + timestamp millis of that edit.
@@ -306,6 +313,7 @@ class CloudDaySummary {
       distanceBonus: distanceBonus,
       manualBonus: manualBonus,
       flatBonus: flatBonus,
+      orderEarnings: orderEarnings,
       editedByManagerUid: managerUid,
       editedByManagerAtMillis: atMillis,
     );
@@ -314,7 +322,7 @@ class CloudDaySummary {
   /// True when this doc carries a real breakdown (not just a total).
   bool get hasBreakdown =>
       orderPrice > 0 || dailyFixedPay > 0 || distanceBonus > 0 ||
-      manualBonus > 0 || flatBonus > 0;
+      manualBonus > 0 || flatBonus > 0 || orderEarnings > 0;
 
   Map<String, dynamic> toJson() => {
         'dateKey': dateKey,
@@ -327,6 +335,7 @@ class CloudDaySummary {
         'distanceBonus': distanceBonus,
         'manualBonus': manualBonus,
         'flatBonus': flatBonus,
+        'orderEarnings': orderEarnings,
         'editedByManagerUid': editedByManagerUid,
         'editedByManagerAtMillis': editedByManagerAtMillis,
       };
@@ -347,6 +356,7 @@ class CloudDaySummary {
       distanceBonus: (json['distanceBonus'] as num?)?.toDouble() ?? 0,
       manualBonus: (json['manualBonus'] as num?)?.toDouble() ?? 0,
       flatBonus: (json['flatBonus'] as num?)?.toDouble() ?? 0,
+      orderEarnings: (json['orderEarnings'] as num?)?.toDouble() ?? 0,
       editedByManagerUid: (json['editedByManagerUid'] as String?) ?? '',
       editedByManagerAtMillis:
           (json['editedByManagerAtMillis'] as int?) ?? 0,
@@ -357,6 +367,11 @@ class CloudDaySummary {
 /// Build a summary from its components, computing [salaryTotal] with
 /// [computeDaySalary] so the stored total can never drift from the
 /// app's salary formula.
+///
+/// v27.40: [orderEarnings] carries a day's time-based order earnings
+/// (per-order pricing mode); when provided, the order part of the
+/// salary is those earnings and there is no daily fixed pay —
+/// mirroring [WeeklyReport.salaryTotal].
 CloudDaySummary buildDaySummary({
   required String uid,
   required String dateKey,
@@ -367,6 +382,7 @@ CloudDaySummary buildDaySummary({
   required double distanceBonus,
   required double manualBonus,
   required double flatBonus,
+  double? orderEarnings,
   int updatedAtMillis = 0,
 }) {
   return CloudDaySummary(
@@ -381,6 +397,7 @@ CloudDaySummary buildDaySummary({
       distanceBonus: distanceBonus,
       manualBonus: manualBonus,
       flatBonus: flatBonus,
+      orderEarnings: orderEarnings,
     ),
     updatedAtMillis: updatedAtMillis,
     orderPrice: orderPrice,
@@ -388,6 +405,7 @@ CloudDaySummary buildDaySummary({
     distanceBonus: distanceBonus,
     manualBonus: manualBonus,
     flatBonus: flatBonus,
+    orderEarnings: orderEarnings ?? 0,
   );
 }
 
@@ -396,6 +414,10 @@ CloudDaySummary buildDaySummary({
 /// when the day has at least one counted order — a 0-order day earns
 /// no fixed pay, exactly like the weekly formula's paidDaysCount) +
 /// distance + manual + flat bonuses.
+///
+/// v27.40: when [orderEarnings] is provided (per-order pricing mode),
+/// the order part is those time-based earnings and there is NO daily
+/// fixed pay — mirroring the weekly formula.
 double computeDaySalary({
   required int ordersCount,
   required double orderPrice,
@@ -403,10 +425,13 @@ double computeDaySalary({
   required double distanceBonus,
   required double manualBonus,
   required double flatBonus,
+  double? orderEarnings,
 }) {
   final paidDay = ordersCount >= 1 ? 1 : 0;
-  return ordersCount * orderPrice +
-      paidDay * dailyFixedPay +
+  final ordersPart = orderEarnings ?? ordersCount * orderPrice;
+  final fixedPart = orderEarnings == null ? paidDay * dailyFixedPay : 0;
+  return ordersPart +
+      fixedPart +
       distanceBonus +
       manualBonus +
       flatBonus;

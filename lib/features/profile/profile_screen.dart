@@ -306,6 +306,212 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         );
   }
 
+  /// v27.40: one per-order price period row — "08:00 – 20:00 •
+  /// 61 EGP", tap to edit start/end/price in one dialog, delete
+  /// icon on the side (disabled while it is the only period left,
+  /// so pricing can never end up with zero periods).
+  Widget _pricePeriodRow(BuildContext ctx, WidgetRef ref,
+      List<OrderPricePeriod> periods, int index) {
+    final l10n = AppLocalizations.of(ctx);
+    final p = periods[index];
+    final start = TimeOfDay(hour: p.startMinutes ~/ 60, minute: p.startMinutes % 60);
+    final end = TimeOfDay(hour: p.endMinutes ~/ 60, minute: p.endMinutes % 60);
+    final text = Theme.of(ctx).textTheme;
+    final scheme = Theme.of(ctx).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Pressable(
+            onTap: () => _editOrderPricePeriod(index),
+            borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.schedule_rounded,
+                      color: LiquidPalette.primaryBlue, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${start.format(ctx)} – ${end.format(ctx)} • '
+                      '${formatMoney(p.priceEgp)} ${l10n.egpUnit}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline_rounded),
+          color: scheme.error,
+          tooltip: l10n.delete,
+          onPressed: periods.length <= 1
+              ? null
+              : () async {
+                  final next = List<OrderPricePeriod>.from(periods)
+                    ..removeAt(index);
+                  await ref.read(settingsProvider.notifier).update(
+                      (s) => s..orderPricePeriods = next);
+                  ref.read(appLogServiceProvider).info(
+                        AppLogCategory.settings,
+                        'Order price period deleted: '
+                        '${p.startMinutes}-${p.endMinutes} '
+                        '-> ${p.priceEgp} EGP '
+                        '(${next.length} period(s) left)',
+                      );
+                },
+        ),
+      ],
+    );
+  }
+
+  /// v27.40: edits one per-order price period ([index] null = add a
+  /// new one) — start time, end time and price in ONE dialog.
+  /// Validation on save: price >= 0, start != end, and no overlap
+  /// with the other periods. A failed validation shows the reason
+  /// inside the dialog and saves nothing.
+  Future<void> _editOrderPricePeriod(int? index) async {
+    final l10n = AppLocalizations.of(context);
+    final settings = ref.read(settingsProvider);
+    final periods = settings.orderPricePeriods;
+    final existing = index != null ? periods[index] : null;
+    var start = TimeOfDay(
+        hour: (existing?.startMinutes ?? 0) ~/ 60,
+        minute: (existing?.startMinutes ?? 0) % 60);
+    var end = TimeOfDay(
+        hour: (existing?.endMinutes ?? 60) ~/ 60,
+        minute: (existing?.endMinutes ?? 60) % 60);
+    final priceCtrl = TextEditingController(
+        text: existing == null ? '' : _fmtNum(existing.priceEgp));
+    var error = '';
+    final candidate = await showDialog<OrderPricePeriod>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> pickTime(bool isStart) async {
+            final t = await showTimePicker(
+              context: ctx,
+              initialTime: isStart ? start : end,
+            );
+            if (t != null) {
+              setDialogState(() {
+                if (isStart) {
+                  start = t;
+                } else {
+                  end = t;
+                }
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: Text(index == null
+                ? l10n.addPricePeriod
+                : l10n.editPricePeriod),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _timeRow2(
+                        label: l10n.pricePeriodStart,
+                        time: start,
+                        onTap: () => pickTime(true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _timeRow2(
+                        label: l10n.pricePeriodEnd,
+                        time: end,
+                        onTap: () => pickTime(false),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: l10n.pricePeriodPrice,
+                    suffixText: l10n.egpUnit,
+                  ),
+                ),
+                if (error.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error,
+                    style: TextStyle(
+                        color: Theme.of(ctx).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final price =
+                      double.tryParse(priceCtrl.text.trim());
+                  final next = OrderPricePeriod(
+                    startMinutes: start.hour * 60 + start.minute,
+                    endMinutes: end.hour * 60 + end.minute,
+                    priceEgp: price ?? -1,
+                  );
+                  String? problem;
+                  if (price == null || price < 0) {
+                    problem = l10n.pricePeriodInvalidPrice;
+                  } else if (next.startMinutes == next.endMinutes) {
+                    problem = l10n.pricePeriodInvalid;
+                  } else if (orderPricePeriodOverlapsOthers(
+                    periods,
+                    next,
+                    ignoreIndex: index ?? -1,
+                  )) {
+                    problem = l10n.pricePeriodOverlap;
+                  }
+                  if (problem != null) {
+                    setDialogState(() => error = problem!);
+                    return;
+                  }
+                  Navigator.of(ctx).pop(next);
+                },
+                child: Text(l10n.save),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    priceCtrl.dispose();
+    if (candidate == null) return;
+    final next = List<OrderPricePeriod>.from(periods);
+    if (index == null) {
+      next.add(candidate);
+    } else {
+      next[index] = candidate;
+    }
+    await ref.read(settingsProvider.notifier).update(
+        (s) => s..orderPricePeriods = next);
+    ref.read(appLogServiceProvider).info(
+          AppLogCategory.settings,
+          'Order price period ${index == null ? 'added' : 'updated'}: '
+          '${candidate.startMinutes}-${candidate.endMinutes} -> '
+          '${candidate.priceEgp} EGP',
+        );
+  }
+
   Future<void> _backup() async {
     final l10n = AppLocalizations.of(context);
     try {
@@ -1161,33 +1367,111 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    // v27.40: per-order pricing — the order price comes from
+    // time-of-day periods instead of the fixed order price, and
+    // there is no daily fixed pay. Bonuses apply on top in both
+    // modes, exactly as before.
+    final perOrderPricing = settings.perOrderPricingEnabled;
+    final periods = settings.orderPricePeriods;
     return GlassCard(
       child: Column(
         children: [
-          _valueRow(
-            icon: Icons.payments_rounded,
-            label: l10n.orderPriceLabel,
-            value: settings.orderPrice?.toString() ?? '–',
-            onTap: () => _askNumber(
-              title: l10n.orderPriceLabel,
-              initial: settings.orderPrice?.toString() ?? '',
-              decimal: true,
-              onDone: (v) => notifier.update((s) => s..orderPrice = v),
+          _toggleRow(
+            icon: Icons.schedule_rounded,
+            label: l10n.perOrderPricing,
+            value: perOrderPricing,
+            onChanged: (v) async {
+              await notifier
+                  .update((s) => s..perOrderPricingEnabled = v);
+              ref.read(appLogServiceProvider).info(
+                    AppLogCategory.settings,
+                    'Per-order pricing -> ${v ? 'ON' : 'OFF'} '
+                    '(order price from time-of-day periods, '
+                    'no daily fixed pay)',
+                  );
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
+            child: Text(
+              l10n.perOrderPricingDesc,
+              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6)),
             ),
           ),
           const SizedBox(height: 4),
-          _valueRow(
-            icon: Icons.wallet_rounded,
-            label: l10n.dailyFixedLabel,
-            value: settings.dailyFixedPay?.toString() ?? '–',
-            onTap: () => _askNumber(
-              title: l10n.dailyFixedLabel,
-              initial: settings.dailyFixedPay?.toString() ?? '',
-              decimal: true,
-              onDone: (v) => notifier.update((s) => s..dailyFixedPay = v),
+          // v27.40: returned/cancelled orders count toward pay like
+          // normal orders — off by default. This MUST go through the
+          // service (it re-balances every stored day total); a plain
+          // settings write would leave the totals stale.
+          _toggleRow(
+            icon: Icons.undo_rounded,
+            label: l10n.countReturnedAsNormal,
+            value: settings.countReturnedAsNormal,
+            onChanged: (v) async {
+              await ref
+                  .read(databaseServiceProvider)
+                  .setCountReturnedAsNormal(v);
+              ref.read(appLogServiceProvider).info(
+                    AppLogCategory.settings,
+                    'Count returned/cancelled as normal -> '
+                    '${v ? 'ON' : 'OFF'} (day totals re-balanced)',
+                  );
+              bumpDataVersion(ref);
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
+            child: Text(
+              l10n.countReturnedAsNormalDesc,
+              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6)),
             ),
           ),
           const SizedBox(height: 4),
+          if (perOrderPricing) ...[
+            for (var i = 0; i < periods.length; i++) ...[
+              _pricePeriodRow(ctx, ref, periods, i),
+              const SizedBox(height: 4),
+            ],
+            _actionRow(
+              icon: Icons.add_rounded,
+              label: l10n.addPricePeriod,
+              onTap: () => _editOrderPricePeriod(null),
+            ),
+          ] else ...[
+            _valueRow(
+              icon: Icons.payments_rounded,
+              label: l10n.orderPriceLabel,
+              value: settings.orderPrice?.toString() ?? '–',
+              onTap: () => _askNumber(
+                title: l10n.orderPriceLabel,
+                initial: settings.orderPrice?.toString() ?? '',
+                decimal: true,
+                onDone: (v) => notifier.update((s) => s..orderPrice = v),
+              ),
+            ),
+            const SizedBox(height: 4),
+            _valueRow(
+              icon: Icons.wallet_rounded,
+              label: l10n.dailyFixedLabel,
+              value: settings.dailyFixedPay?.toString() ?? '–',
+              onTap: () => _askNumber(
+                title: l10n.dailyFixedLabel,
+                initial: settings.dailyFixedPay?.toString() ?? '',
+                decimal: true,
+                onDone: (v) =>
+                    notifier.update((s) => s..dailyFixedPay = v),
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           // v27.5: distance bonus — global default toggle
           // (a week can override it on the report screen)
           // plus the three editable tiers.
@@ -1704,30 +1988,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           _appLockAvailable == false
               ? l10n.appLockUnavailable
               : l10n.appLockDesc,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6)),
-        ),
-      ),
-      const SizedBox(height: 4),
-      // v27.24 trial: lightweight liquid-glass look for the nav bar +
-      // home cards only (NOT Apple's real Liquid Glass). Default ON;
-      // OFF restores the exact previous glassmorphism instantly, since
-      // GlassCard/GlassNavBar only add the overlay when the flag is on.
-      _toggleRow(
-        icon: Icons.blur_on_rounded,
-        label: l10n.liquidGlass,
-        value: settings.liquidGlassEnabled,
-        onChanged: (v) async {
-          await notifier.update((s) => s..liquidGlassEnabled = v);
-        },
-      ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          l10n.liquidGlassDesc,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context)
                   .colorScheme

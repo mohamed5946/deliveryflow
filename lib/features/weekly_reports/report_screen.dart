@@ -589,6 +589,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         locale: settings.languageCode == 'ar' ? 'ar' : 'en',
         orderPrice: settings.orderPrice ?? 0,
         dailyFixedPay: settings.dailyFixedPay ?? 0,
+        perOrderPricing: settings.perOrderPricingEnabled,
         onlyWeekStartKey: onlyWeekStartKey,
       );
       if (data.weeks.isEmpty) {
@@ -693,10 +694,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final rec = db.orderRecord(todayKey);
     // v27.1: tallies include the undetailed remainder, so a day whose
     // orders were bulk-logged (no counted entries) no longer shows 0/0.
-    final tallies = daySummaryTallies(rec);
+    // v27.40: returned/cancelled follow the counting setting, and
+    // their rows only appear when the day actually has any.
+    final countReturnedAsNormal = ref.watch(
+        settingsProvider.select((s) => s.countReturnedAsNormal));
+    final tallies = daySummaryTallies(rec,
+        countReturnedAsNormal: countReturnedAsNormal);
     final completed = tallies.completed;
     final inProgress = tallies.inProgress;
     final pending = tallies.pending;
+    final returned = tallies.returned;
+    final cancelled = tallies.cancelled;
     final total = tallies.total;
     // v26: effective minutes — auto-credited planned hours included.
     final minutes = db.effectiveMinutesForDate(todayKey);
@@ -776,6 +784,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               LiquidPalette.primaryBlue, Icons.delivery_dining_rounded),
           breakdownRow(l10n.statusPending, pending, Colors.grey,
               Icons.hourglass_empty_rounded),
+          if (returned > 0)
+            breakdownRow(l10n.statusReturned, returned,
+                Colors.amber.shade700, Icons.undo_rounded),
+          if (cancelled > 0)
+            breakdownRow(l10n.statusCancelled, cancelled, Colors.grey,
+                Icons.cancel_outlined),
           const SizedBox(height: 10),
           GlassButton(
             label: l10n.viewFullReport,
@@ -849,13 +863,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   /// price) + distance bonuses + manual bonuses + flat per-order
   /// bonuses (v27.5: the shared [WeeklyReport.salaryTotal]; v27.6
   /// added the flat bonus to it).
+  ///
+  /// v27.40: in per-order pricing mode the attendance row disappears
+  /// (no daily fixed pay) and the orders row shows the time-based
+  /// order earnings instead of (orders × fixed price). Bonuses are
+  /// identical in both modes.
   Widget _salaryCard(BuildContext context, WidgetRef ref, AppLocalizations l10n,
       WeeklyReport r, TextTheme text, ColorScheme scheme) {
     final settings = ref.watch(settingsProvider);
+    final perOrderPricing = settings.perOrderPricingEnabled;
     final orderPrice = settings.orderPrice;
     final dailyFixed = settings.dailyFixedPay;
 
-    if (orderPrice == null || dailyFixed == null) {
+    if (!perOrderPricing && (orderPrice == null || dailyFixed == null)) {
       return GlassCard(
         child: Row(
           children: [
@@ -875,11 +895,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     // v27: daily fixed pay counts only days with >= 1 counted order.
     // v27.5: the total is the ONE shared salary formula (orders +
     // fixed + distance bonuses + manual bonuses; v27.6: + flat
-    // per-order bonuses).
-    final daysPay = r.paidDaysCount * dailyFixed;
-    final ordersPay = r.totalOrders * orderPrice;
-    final total =
-        r.salaryTotal(orderPrice: orderPrice, dailyFixedPay: dailyFixed);
+    // per-order bonuses). v27.40: per-order mode replaces the fixed
+    // order price with the time-based earnings and drops the daily
+    // fixed pay entirely.
+    final daysPay =
+        perOrderPricing ? 0.0 : r.paidDaysCount * (dailyFixed ?? 0.0);
+    final ordersPay = perOrderPricing
+        ? r.totalOrderEarnings
+        : r.totalOrders * (orderPrice ?? 0.0);
+    final total = r.salaryTotal(
+      orderPrice: orderPrice ?? 0,
+      dailyFixedPay: dailyFixed ?? 0,
+      perOrderPricing: perOrderPricing,
+    );
 
     return GlassCard(
       child: Column(
@@ -901,16 +929,20 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          if (!perOrderPricing) ...[
+            _salaryRow(
+                text,
+                scheme,
+                '${l10n.attendanceDays} (${r.paidDaysCount} × ${_fmtMoney(dailyFixed ?? 0.0)})',
+                '${_fmtMoney(daysPay)} ${l10n.egpUnit}'),
+            const SizedBox(height: 6),
+          ],
           _salaryRow(
               text,
               scheme,
-              '${l10n.attendanceDays} (${r.paidDaysCount} × ${_fmtMoney(dailyFixed)})',
-              '${_fmtMoney(daysPay)} ${l10n.egpUnit}'),
-          const SizedBox(height: 6),
-          _salaryRow(
-              text,
-              scheme,
-              '${l10n.totalOrders} (${r.totalOrders} × ${_fmtMoney(orderPrice)})',
+              perOrderPricing
+                  ? '${l10n.totalOrders} (${r.totalOrders})'
+                  : '${l10n.totalOrders} (${r.totalOrders} × ${_fmtMoney(orderPrice ?? 0.0)})',
               '${_fmtMoney(ordersPay)} ${l10n.egpUnit}'),
           const SizedBox(height: 6),
           _salaryRow(text, scheme, l10n.distanceBonusLabel,
@@ -1206,14 +1238,18 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
     if (account == null) return const SizedBox.shrink();
     final backend = ref.watch(cloudBackendProvider);
     final settings = ref.watch(settingsProvider);
+    final perOrderPricing = settings.perOrderPricingEnabled;
     final orderPrice = settings.orderPrice;
     final dailyFixed = settings.dailyFixedPay;
-    if (orderPrice == null || dailyFixed == null) {
+    if (!perOrderPricing && (orderPrice == null || dailyFixed == null)) {
       return const SizedBox.shrink();
     }
+    // v27.40: the base follows the pricing mode — per-order mode
+    // prices orders by time of day with no daily fixed pay.
     final base = report.salaryTotal(
-      orderPrice: orderPrice,
-      dailyFixedPay: dailyFixed,
+      orderPrice: orderPrice ?? 0,
+      dailyFixedPay: dailyFixed ?? 0,
+      perOrderPricing: perOrderPricing,
     );
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;

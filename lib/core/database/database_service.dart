@@ -377,7 +377,11 @@ class DatabaseService {
     final legs = <({int ts, double km, int sec})>[];
     for (final record in _orders.values) {
       for (final entry in record.entries) {
-        if (!entry.isCompleted) continue;
+        // v27.40: a returned order completed its trip first, so its
+        // legs are real riding history and count here exactly like a
+        // completed order's. (A cancelled order never completed, so
+        // its legs stay out.)
+        if (!entry.isCompleted && !entry.isReturned) continue;
         if (entry.gpsKmOut > 0 && entry.outgoingDurationSec > 0) {
           legs.add((
             ts: entry.timestampMillis,
@@ -542,6 +546,15 @@ class DatabaseService {
     final idx = record.entries.indexWhere((e) => e.id == entryId);
     if (idx < 0) return;
     final entry = record.entries[idx];
+    // v27.40: returned/cancelled are terminal states reached only
+    // through markOrderReturned/markOrderCancelled, which keep the
+    // stored day total exact. A direct status write here would
+    // silently desync the total, so it throws.
+    if (status != null && (status == 4 || status == 5)) {
+      throw ArgumentError(
+        'Use markOrderReturned/markOrderCancelled to return or cancel an order',
+      );
+    }
     // v27 count-on-start: remember whether this entry was still pending
     // BEFORE the update, so the 0 -> >=1 transition can count it exactly
     // once (re-entering startOutgoing / resume never double-counts).
@@ -603,8 +616,11 @@ class DatabaseService {
   }
 
   /// Deletes one order entry. The day's counted total only drops when
-  /// the deleted entry had been counted (delivery had started, v27);
-  /// deleting a still-pending entry never changes the total.
+  /// the deleted entry was contributing to it under the current
+  /// counting setting (v27.40: a returned/cancelled entry contributes
+  /// only when count-returned-as-normal is ON — with it OFF the total
+  /// already dropped when the order was returned/cancelled, so
+  /// deleting it must not drop it again).
   Future<void> deleteOrderEntry({
     required String dateKey,
     required String entryId,
@@ -613,7 +629,8 @@ class DatabaseService {
     if (record == null) return;
     final idx = record.entries.indexWhere((e) => e.id == entryId);
     if (idx < 0) return;
-    final wasCounted = record.entries[idx].status >= 1;
+    final wasCounted = countsForPay(
+        record.entries[idx], settings.countReturnedAsNormal);
     record.entries.removeAt(idx);
     if (wasCounted) {
       record.completedOrders =
@@ -622,6 +639,115 @@ class DatabaseService {
     record.updatedAtMillis = DateTime.now().millisecondsSinceEpoch;
     await record.save();
     _notifyDayChanged(dateKey);
+  }
+
+  /// Returns a completed order (status 3 -> 4, مرتجع). A returned
+  /// order counts in returns, never in delivered — unless the
+  /// count-returned-as-normal setting is ON, in which case it keeps
+  /// counting (and paying) like a normal order. The stored day total
+  /// drops by 1 only when the order stops counting. The entry's
+  /// distance is untouched, so its driven km (out and back) keeps
+  /// counting in the day totals exactly like a normal order's.
+  Future<void> markOrderReturned({
+    required String dateKey,
+    required String entryId,
+  }) async {
+    await _moveOrderToTerminalStatus(
+      dateKey: dateKey,
+      entryId: entryId,
+      fromStatus: 3,
+      toStatus: 4,
+      action: 'returned',
+    );
+  }
+
+  /// Cancels an order that arrived at the customer (status 2 -> 5,
+  /// ملغي). Same counting rule as [markOrderReturned], and the same
+  /// distance rule: the order's driven km (out and back) stays in
+  /// the day totals.
+  Future<void> markOrderCancelled({
+    required String dateKey,
+    required String entryId,
+  }) async {
+    await _moveOrderToTerminalStatus(
+      dateKey: dateKey,
+      entryId: entryId,
+      fromStatus: 2,
+      toStatus: 5,
+      action: 'cancelled',
+    );
+  }
+
+  /// Shared return/cancel transition: validates the from-status
+  /// (anything else throws — a pending order cannot be returned, a
+  /// completed order cannot be cancelled), flips the status, drops
+  /// the stored day total by 1 only when the entry was counted AND
+  /// the count-returned-as-normal setting is OFF, then saves and
+  /// notifies.
+  Future<void> _moveOrderToTerminalStatus({
+    required String dateKey,
+    required String entryId,
+    required int fromStatus,
+    required int toStatus,
+    required String action,
+  }) async {
+    final record = _orders.get(dateKey);
+    if (record == null) return;
+    final idx = record.entries.indexWhere((e) => e.id == entryId);
+    if (idx < 0) return;
+    final entry = record.entries[idx];
+    if (entry.status != fromStatus) {
+      throw StateError(
+        'Cannot mark order $entryId as $action: status is '
+        '${entry.status}, expected $fromStatus',
+      );
+    }
+    final wasCounted =
+        countsForPay(entry, settings.countReturnedAsNormal);
+    entry.status = toStatus;
+    if (wasCounted && !settings.countReturnedAsNormal) {
+      record.completedOrders =
+          (record.completedOrders - 1).clamp(0, 1 << 30);
+    }
+    record.updatedAtMillis = DateTime.now().millisecondsSinceEpoch;
+    await record.save();
+    _log?.info(
+      AppLogCategory.orders,
+      'Order $action: entry $entryId on $dateKey '
+      '(day total now ${record.completedOrders})',
+    );
+    _notifyDayChanged(dateKey);
+  }
+
+  /// Flips the "returned/cancelled count like normal" setting and
+  /// keeps every stored day total exact: turning it ON adds 1 per
+  /// returned/cancelled entry on each day (they start counting);
+  /// turning it OFF subtracts 1 per such entry (they stop). Call
+  /// this instead of writing the setting directly — a plain field
+  /// write would leave stored totals stale by the number of
+  /// already-returned/cancelled orders.
+  Future<void> setCountReturnedAsNormal(bool value) async {
+    final s = settings;
+    if (s.countReturnedAsNormal == value) return;
+    s.countReturnedAsNormal = value;
+    final delta = value ? 1 : -1;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final record in _orders.values) {
+      final affected = record.entries
+          .where((e) => e.isReturned || e.isCancelled)
+          .length;
+      if (affected == 0) continue;
+      record.completedOrders =
+          (record.completedOrders + delta * affected).clamp(0, 1 << 30);
+      record.updatedAtMillis = now;
+      await record.save();
+      _notifyDayChanged(record.dateKey);
+    }
+    await saveSettings(s);
+    _log?.info(
+      AppLogCategory.orders,
+      'Count-returned-as-normal ${value ? 'ON' : 'OFF'}: day totals adjusted',
+    );
   }
 
   /// Permanently deletes a whole week's data: the daily order records
@@ -1074,17 +1200,37 @@ class DatabaseService {
       // and distance against ITS OWN creation instant
       // (bonusInstantMillis), not the day, not today's settings.
       // Same-day orders on either side of a set/delete therefore
-      // split correctly. Counted = status >= 1, exactly the
-      // completedOrders counting rule (see update/deleteOrderEntry).
+      // split correctly. Counted = countsForPay (v27.40): status
+      // >= 1 and not returned/cancelled, plus returned/cancelled
+      // when the count-returned-as-normal setting is ON — exactly
+      // the completedOrders counting rule (see update/delete/
+      // markOrderReturned/markOrderCancelled). The per-order price
+      // (v27.40) resolves the same way, per order, against its own
+      // creation instant; bonuses apply on top in both modes.
       var countedEntries = 0;
+      var dayOrderEarnings = 0.0;
+      final countReturnedAsNormal = settings.countReturnedAsNormal;
+      final perOrderPricing = settings.perOrderPricingEnabled;
       for (final e in order?.entries ?? const <OrderEntry>[]) {
-        if (e.status < 1) continue;
+        if (!countsForPay(e, countReturnedAsNormal)) continue;
         countedEntries++;
         dayFlatBonus += settings.flatBonusAt(e.bonusInstantMillis);
+        if (perOrderPricing) {
+          dayOrderEarnings +=
+              settings.orderPriceAt(e.bonusInstantMillis) ?? 0;
+        }
         if (e.manualBonusEgp > 0) {
           dayManualBonus += e.manualBonusEgp;
         }
-        if (e.isCompleted &&
+        // Distance bonus needs a FINALIZED round-trip: a completed
+        // order, or — when returned/cancelled count as normal — a
+        // returned one (it completed delivery before being
+        // returned, so its out+back distance is final). A cancelled
+        // order never completed, so its return leg was never
+        // finalized as a delivery return: no distance bonus, though
+        // its driven km still counts in the day totals (v27.40).
+        if ((e.isCompleted ||
+                (countReturnedAsNormal && e.isReturned)) &&
             settings.distanceBonusEnabledForOrder(
                 e.bonusInstantMillis, e.dateKey)) {
           dayDistanceBonus += distanceBonusFor(
@@ -1103,6 +1249,10 @@ class DatabaseService {
         final dayEnd = startOfDayMillis(
             WeekCalendar.dateKey(WeekCalendar.addDays(day, 1)));
         dayFlatBonus += unattributed * settings.flatBonusAt(dayEnd);
+        if (perOrderPricing) {
+          dayOrderEarnings +=
+              unattributed * (settings.orderPriceAt(dayEnd) ?? 0);
+        }
       }
       // v27.35 cloud override (continued): the entry-derived bonuses
       // above give way to the cloud's values for override days, so
@@ -1140,6 +1290,12 @@ class DatabaseService {
         // at its creation instant — count-only orders earn flat
         // too, exactly as before, but at their own moment's rate.
         flatBonus: dayFlatBonus,
+        // v27.40: the day's time-based order earnings (0 in
+        // fixed-price mode). A cloud override replaces the day's
+        // orders/km/bonuses but carries no per-order price, so the
+        // entry-derived earnings above stay the best available
+        // value for override days too.
+        orderEarnings: dayOrderEarnings,
       ));
     }
 

@@ -60,6 +60,10 @@ LocalMigrationData buildLocalMigrationData(
           distanceBonus: day.distanceBonus,
           manualBonus: day.manualBonus,
           flatBonus: day.flatBonus,
+          // v27.40: same per-order rule as the live-sync upload.
+          orderEarnings: settings.perOrderPricingEnabled
+              ? day.orderEarnings
+              : null,
         ),
       );
     }

@@ -235,14 +235,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   left: 0,
                   right: 0,
                   bottom: bottomInset,
-                  // v27.24 liquid trial: nav bar opts in only when the
-                  // setting is ON; OFF renders the exact old glass.
-                  // exact literal shape of the nav-bar liquid opt-in
-                  child: Consumer(
-                    builder: (context, ref, _) => GlassNavBar(
-                      liquid: ref.watch(settingsProvider /* nav opt-in */
-                          .select((s) => s.liquidGlassEnabled)),
-                      selectedIndex: navigationShell.currentIndex,
+                  // v27.40: the nav bar is transparent glass by default —
+                  // no setting, no opt-in (the v27.24 liquid trial and
+                  // its toggle were removed).
+                  child: GlassNavBar(
+                    selectedIndex: navigationShell.currentIndex,
                       onDestinationSelected: (i) {
                         // v27.31: sync the tab index eagerly on tap
                         // (post-frame sync in the builder covers
@@ -263,7 +260,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                           _labelFor(l10n, i),
                       ],
                     ),
-                  ),
                 ),
                 // v27.36: continuous foreground auto-sync. Renders
                 // nothing; owns the CloudLiveSync lifecycle for the

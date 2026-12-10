@@ -136,12 +136,6 @@ class UserSettings extends HiveObject {
   bool appLockEnabled; // v27.24: fingerprint/device-credential lock on
   // every foreground entry (Instagram-style). Default OFF; missing
   // field on pre-v27.24 rows reads as false, so no migration needed.
-  @HiveField(51)
-  bool liquidGlassEnabled; // v27.24 trial: lightweight liquid-glass
-  // inspired treatment (specular edge + soft glow, gradients only —
-  // NOT Apple's real Liquid Glass, which is iOS-only system tech).
-  // Nav bar + home cards only. Default ON; missing field on
-  // pre-v27.24 rows reads as true, so existing installs get the trial.
   @HiveField(52)
   String? cloudMigratedUid; // v27.33: UID whose first-login cloud
   // migration already uploaded the device's local data (null = never
@@ -152,6 +146,20 @@ class UserSettings extends HiveObject {
   // successful old-week purge (0 = never). The purge runs at most
   // once a day, so re-opening the app does not re-issue deletes for
   // weeks that are already gone.
+  // --- Per-order time pricing (v27.40) ---
+  @HiveField(54)
+  bool perOrderPricingEnabled; // when true, the order price comes
+  // from time-of-day periods (orderPricePeriodsJson) instead of the
+  // fixed orderPrice, and there is no daily fixed pay. Bonuses
+  // (flat + distance + manual) still apply on top, in both modes.
+  @HiveField(55)
+  String orderPricePeriodsJson; // JSON-encoded OrderPricePeriod list;
+  // empty = the defaults (08:00–20:00 = 61 EGP, 20:00–08:00 = 81 EGP).
+  // --- Returned/cancelled counting (v27.40) ---
+  @HiveField(56)
+  bool countReturnedAsNormal; // when true, returned/cancelled orders
+  // count like normal orders for pay; default false (they earn
+  // nothing and count in returns only).
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
@@ -180,6 +188,24 @@ class UserSettings extends HiveObject {
       decodeDistancePeriods(distanceBonusPeriodsJson);
   set distanceBonusPeriods(List<DistanceBonusPeriod> v) =>
       distanceBonusPeriodsJson = encodeDistancePeriods(v);
+
+  /// Per-order time pricing (v27.40): the price windows. An empty
+  /// stored list means Mohamed's defaults (08:00–20:00 = 61,
+  /// 20:00–08:00 = 81) — the editor always writes at least one
+  /// period, so empty only ever means "never edited".
+  List<OrderPricePeriod> get orderPricePeriods =>
+      orderPricePeriodsJson.isEmpty
+          ? defaultOrderPricePeriods()
+          : decodeOrderPricePeriods(orderPricePeriodsJson);
+  set orderPricePeriods(List<OrderPricePeriod> v) =>
+      orderPricePeriodsJson = encodeOrderPricePeriods(v);
+
+  /// The order price for an order made at [instantMillis] in
+  /// per-order pricing mode, or null when no period covers that
+  /// moment (cannot happen with the defaults, which cover the
+  /// whole day; a custom set with a gap pays 0 for that moment).
+  double? orderPriceAt(int instantMillis) =>
+      resolveOrderPriceAt(orderPricePeriods, instantMillis);
 
   /// Flat amount active at an order's own CREATION instant (0
   /// before the first set and after a deletion closed the last
@@ -443,11 +469,14 @@ class UserSettings extends HiveObject {
     String? distanceBonusPeriodsJson,
     this.bonusPeriodsMigrated = false,
     this.appLockEnabled = false,
-    this.liquidGlassEnabled = true,
     this.cloudMigratedUid,
     this.lastOldWeekPurgeMillis = 0,
+    this.perOrderPricingEnabled = false,
+    String? orderPricePeriodsJson,
+    this.countReturnedAsNormal = false,
   })  : flatBonusPeriodsJson = flatBonusPeriodsJson ?? '',
         distanceBonusPeriodsJson = distanceBonusPeriodsJson ?? '',
+        orderPricePeriodsJson = orderPricePeriodsJson ?? '',
         readNotificationIds = readNotificationIds ?? [],
         dismissedNotificationIds = dismissedNotificationIds ?? [],
         distanceBonusWeekOverrides = distanceBonusWeekOverrides ?? {};
@@ -504,9 +533,11 @@ class UserSettings extends HiveObject {
         'distanceBonusPeriodsJson': distanceBonusPeriodsJson,
         'bonusPeriodsMigrated': bonusPeriodsMigrated,
         'appLockEnabled': appLockEnabled,
-        'liquidGlassEnabled': liquidGlassEnabled,
         'cloudMigratedUid': cloudMigratedUid,
         'lastOldWeekPurgeMillis': lastOldWeekPurgeMillis,
+        'perOrderPricingEnabled': perOrderPricingEnabled,
+        'orderPricePeriodsJson': orderPricePeriodsJson,
+        'countReturnedAsNormal': countReturnedAsNormal,
         'schemaVersion': kSchemaVersion,
       };
 
@@ -591,11 +622,15 @@ class UserSettings extends HiveObject {
         bonusPeriodsMigrated:
             (json['bonusPeriodsMigrated'] as bool?) ?? false,
         appLockEnabled: (json['appLockEnabled'] as bool?) ?? false,
-        liquidGlassEnabled:
-            (json['liquidGlassEnabled'] as bool?) ?? true,
         cloudMigratedUid: json['cloudMigratedUid'] as String?,
         lastOldWeekPurgeMillis:
             (json['lastOldWeekPurgeMillis'] as num?)?.toInt() ?? 0,
+        perOrderPricingEnabled:
+            (json['perOrderPricingEnabled'] as bool?) ?? false,
+        orderPricePeriodsJson:
+            (json['orderPricePeriodsJson'] as String?) ?? '',
+        countReturnedAsNormal:
+            (json['countReturnedAsNormal'] as bool?) ?? false,
       );
 }
 
@@ -663,16 +698,18 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       distanceBonusPeriodsJson: (fields[48] as String?) ?? '',
       bonusPeriodsMigrated: (fields[49] as bool?) ?? false,
       appLockEnabled: (fields[50] as bool?) ?? false,
-      liquidGlassEnabled: (fields[51] as bool?) ?? true,
       cloudMigratedUid: fields[52] as String?,
       lastOldWeekPurgeMillis: (fields[53] as num?)?.toInt() ?? 0,
+      perOrderPricingEnabled: (fields[54] as bool?) ?? false,
+      orderPricePeriodsJson: (fields[55] as String?) ?? '',
+      countReturnedAsNormal: (fields[56] as bool?) ?? false,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(54)
+      ..writeByte(56)
       ..writeByte(0)
       ..write(obj.displayName)
       ..writeByte(1)
@@ -775,12 +812,16 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..write(obj.bonusPeriodsMigrated)
       ..writeByte(50)
       ..write(obj.appLockEnabled)
-      ..writeByte(51)
-      ..write(obj.liquidGlassEnabled)
       ..writeByte(52)
       ..write(obj.cloudMigratedUid)
       ..writeByte(53)
-      ..write(obj.lastOldWeekPurgeMillis);
+      ..write(obj.lastOldWeekPurgeMillis)
+      ..writeByte(54)
+      ..write(obj.perOrderPricingEnabled)
+      ..writeByte(55)
+      ..write(obj.orderPricePeriodsJson)
+      ..writeByte(56)
+      ..write(obj.countReturnedAsNormal);
   }
 }
 
@@ -1147,7 +1188,9 @@ class OrderEntry extends HiveObject {
   String notes;
   // --- GPS-tracked delivery lifecycle (v4) ---
   @HiveField(6)
-  int status; // 0=pending, 1=toCustomer, 2=toMart, 3=completed
+  int status; // 0=pending, 1=toCustomer, 2=toMart, 3=completed,
+  // 4=returned (v27.40: completed order sent back), 5=cancelled
+  // (v27.40: order cancelled after reaching the customer).
   @HiveField(7)
   int? pickupTimeMillis; // "بدأ التوصيل" pressed
   @HiveField(8)
@@ -1259,6 +1302,23 @@ class OrderEntry extends HiveObject {
   bool get isToMart => status == 2;
   bool get isCompleted => status == 3;
   bool get isTracking => status == 1 || status == 2;
+
+  /// v27.40: order was completed, then sent back. Yellow in the UI;
+  /// counts in returns, never in delivered or pay (unless the
+  /// count-returned-as-normal setting is on).
+  bool get isReturned => status == 4;
+
+  /// v27.40: order cancelled after reaching the customer. Counts in
+  /// returns like a returned order, never in delivered or pay
+  /// (unless the count-returned-as-normal setting is on).
+  bool get isCancelled => status == 5;
+
+  /// Counts toward the day's completedOrders total and pay: the
+  /// delivery started (status >= 1) and the order was NOT later
+  /// returned or cancelled. A returned/cancelled order stops
+  /// counting the moment it is marked — see
+  /// [DatabaseService.markOrderReturned]/[markOrderCancelled].
+  bool get isCounted => status >= 1 && status != 4 && status != 5;
 
   /// Number of recorded route points (outgoing + return).
   int get routePointCount =>
@@ -1644,14 +1704,22 @@ int effectiveWorkMinutes({
   return schedule.netPlannedMinutes;
 }
 
+/// v27.40: whether an entry counts for pay/total. Normally this is
+/// [OrderEntry.isCounted]; when the count-returned-as-normal setting
+/// is ON, returned/cancelled orders count exactly like normal ones.
+bool countsForPay(OrderEntry e, bool countReturnedAsNormal) =>
+    e.isCounted ||
+    (countReturnedAsNormal && (e.isReturned || e.isCancelled));
+
 /// v27 migration helper: a record's counted total under the
 /// count-on-start rule. Before v27 every created entry incremented the
 /// stored total immediately, so the total's non-entry part (bulk-count
 /// base) is `storedTotal - entries.length`; under the new rule only
-/// entries whose delivery started (status >= 1) count.
+/// entries whose delivery started (status >= 1, never returned or
+/// cancelled — see [OrderEntry.isCounted]) count.
 int recomputedCountedOrders(DailyOrderRecord record) {
   final bulkBase = record.completedOrders - record.entries.length;
-  final started = record.entries.where((e) => e.status >= 1).length;
+  final started = record.entries.where((e) => e.isCounted).length;
   return (bulkBase < 0 ? 0 : bulkBase) + started;
 }
 
@@ -1660,13 +1728,13 @@ int recomputedCountedOrders(DailyOrderRecord record) {
 /// stored total but backed by no counted entry (before v27.1 a bulk log
 /// stored ONLY the number, so such days showed 0/0 in the report's
 /// entry-based day summary). The remainder is
-/// `completedOrders - entries(status >= 1)`, clamped at 0. The built
+/// `completedOrders - entries(counted)`, clamped at 0. The built
 /// entries are born completed (status 3) at the record day's local
 /// noon, so their place in the day's list is stable and the stored
 /// total never changes — each new entry is already inside it.
 List<OrderEntry> countOnlyEntriesForLegacyRemainder(
     DailyOrderRecord record) {
-  final counted = record.entries.where((e) => e.status >= 1).length;
+  final counted = record.entries.where((e) => e.isCounted).length;
   final remainder = record.completedOrders - counted;
   if (remainder <= 0) return const [];
   final parts = record.dateKey.split('-');
@@ -1692,11 +1760,16 @@ List<OrderEntry> countOnlyEntriesForLegacyRemainder(
 /// [completed] and [total] additionally include the day's undetailed
 /// remainder (counted orders with no counted entry — e.g. a legacy
 /// bulk log not yet converted by the schema-11 migration), so a
-/// bulk-only day never renders as 0/0.
-({int completed, int inProgress, int pending, int total}) daySummaryTallies(
-    DailyOrderRecord? record) {
+/// bulk-only day never renders as 0/0. [returned] and [cancelled]
+/// (v27.40) count the day's returned/cancelled entries; they are
+/// never part of [completed]. [countReturnedAsNormal] mirrors the
+/// setting of the same name: when true, returned/cancelled entries
+/// also count toward the day's counted total (and pay).
+({int completed, int inProgress, int pending, int returned, int cancelled, int total}) daySummaryTallies(
+    DailyOrderRecord? record, {bool countReturnedAsNormal = false}) {
   final entries = record?.entries ?? const <OrderEntry>[];
-  final counted = entries.where((e) => e.status >= 1).length;
+  final counted =
+      entries.where((e) => countsForPay(e, countReturnedAsNormal)).length;
   var undetailed = (record?.completedOrders ?? 0) - counted;
   if (undetailed < 0) undetailed = 0;
   return (
@@ -1704,6 +1777,8 @@ List<OrderEntry> countOnlyEntriesForLegacyRemainder(
     inProgress:
         entries.where((e) => e.status == 1 || e.status == 2).length,
     pending: entries.where((e) => e.status == 0).length,
+    returned: entries.where((e) => e.status == 4).length,
+    cancelled: entries.where((e) => e.status == 5).length,
     total: entries.length + undetailed,
   );
 }
@@ -1791,6 +1866,12 @@ class DayBreakdown {
   /// the settings' flat amount (0 when the flat bonus is off).
   final double flatBonus;
 
+  /// v27.40: Σ time-based per-order prices of the day's counted
+  /// orders (0 in fixed-price mode — the fixed price is applied by
+  /// [WeeklyReport.salaryTotal] instead). Resolved per order
+  /// against its own creation instant, exactly like the flat bonus.
+  final double orderEarnings;
+
   const DayBreakdown({
     required this.dateKey,
     required this.orders,
@@ -1802,6 +1883,7 @@ class DayBreakdown {
     this.distanceBonus = 0,
     this.manualBonus = 0,
     this.flatBonus = 0,
+    this.orderEarnings = 0,
   });
 
   double get kmTotal => kmOut + kmBack;
@@ -1870,6 +1952,13 @@ class WeeklyReport {
 
   double get totalKm => totalKmOut + totalKmBack;
 
+  /// v27.40: Σ per-day time-based order earnings — the week's
+  /// order-price total when per-order pricing is on (0 in
+  /// fixed-price mode, where [salaryTotal] applies the fixed price
+  /// instead).
+  double get totalOrderEarnings =>
+      days.fold(0.0, (sum, d) => sum + d.orderEarnings);
+
   /// v27.17: Σ flat per-order bonuses — the sum of each day's
   /// [DayBreakdown.flatBonus], each itself the sum of that day's
   /// counted orders resolved against the flat amount active at
@@ -1885,12 +1974,19 @@ class WeeklyReport {
   /// Home card, PDF export): counted orders × order price + paid
   /// days × daily fixed pay + distance bonuses + manual bonuses +
   /// flat per-order bonuses.
+  ///
+  /// v27.40: with [perOrderPricing] true, the order-price part is
+  /// [totalOrderEarnings] (each counted order priced by its own
+  /// time of day) and there is NO daily fixed pay. Bonuses
+  /// (flat + distance + manual) apply on top in BOTH modes,
+  /// exactly as before.
   double salaryTotal({
     required double orderPrice,
     required double dailyFixedPay,
+    bool perOrderPricing = false,
   }) =>
-      totalOrders * orderPrice +
-      paidDaysCount * dailyFixedPay +
+      (perOrderPricing ? totalOrderEarnings : totalOrders * orderPrice) +
+      (perOrderPricing ? 0 : paidDaysCount * dailyFixedPay) +
       totalDistanceBonus +
       totalManualBonus +
       totalFlatBonus;

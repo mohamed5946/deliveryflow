@@ -452,13 +452,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Verification cancelled — the lock stays off';
 
   @override
-  String get liquidGlass => 'Liquid glass look (trial)';
-
-  @override
-  String get liquidGlassDesc =>
-      'A light liquid-glass touch on the nav bar and home cards only — turn it off if it ever feels slow';
-
-  @override
   String get notificationsSection => 'Notifications';
 
   @override
@@ -875,6 +868,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusCompleted => 'Completed';
+
+  @override
+  String get statusReturned => 'Returned';
+
+  @override
+  String get statusCancelled => 'Cancelled';
+
+  @override
+  String get returnOrder => 'Return order';
+
+  @override
+  String get cancelOrder => 'Cancel order';
+
+  @override
+  String get returnOrderConfirm =>
+      'Return this order? It will count as returned, not delivered, and will not be paid.';
+
+  @override
+  String get cancelOrderConfirm =>
+      'Cancel this order? It will stay on record as cancelled.';
+
+  @override
+  String get orderReturned => 'Order returned';
+
+  @override
+  String get orderCancelled => 'Order cancelled';
+
+  @override
+  String get perOrderPricing => 'Per-order pricing';
+
+  @override
+  String get perOrderPricingDesc =>
+      'Price each order by its time of day instead of a fixed order price and daily pay. Bonuses still apply on top.';
+
+  @override
+  String get countReturnedAsNormal => 'Returned/cancelled count as normal';
+
+  @override
+  String get countReturnedAsNormalDesc =>
+      'Returned and cancelled orders count toward pay like normal orders.';
+
+  @override
+  String get addPricePeriod => 'Add price period';
+
+  @override
+  String get editPricePeriod => 'Edit price period';
+
+  @override
+  String get pricePeriodStart => 'Start';
+
+  @override
+  String get pricePeriodEnd => 'End';
+
+  @override
+  String get pricePeriodPrice => 'Price';
+
+  @override
+  String get pricePeriodInvalid => 'Start and end must be different.';
+
+  @override
+  String get pricePeriodOverlap => 'This period overlaps another period.';
+
+  @override
+  String get pricePeriodInvalidPrice => 'Price must be 0 or more.';
 
   @override
   String get startDelivery => 'Start delivery';

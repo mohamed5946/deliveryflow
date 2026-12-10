@@ -449,13 +449,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appLockAuthCancelled => 'تم إلغاء التحقق — القفل لسه مقفول';
 
   @override
-  String get liquidGlass => 'تأثير الزجاج السائل (تجريبي)';
-
-  @override
-  String get liquidGlassDesc =>
-      'لمسة زجاج سائل خفيفة على شريط التنقل وبطاقات الرئيسية بس — اقفلها لو حسيت بتقل';
-
-  @override
   String get notificationsSection => 'الإشعارات';
 
   @override
@@ -871,6 +864,69 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get statusCompleted => 'مكتمل';
+
+  @override
+  String get statusReturned => 'مرتجع';
+
+  @override
+  String get statusCancelled => 'ملغي';
+
+  @override
+  String get returnOrder => 'إرجاع الأوردر';
+
+  @override
+  String get cancelOrder => 'إلغاء الأوردر';
+
+  @override
+  String get returnOrderConfirm =>
+      'ترجع الأوردر ده؟ هيتحسب مرتجع مش متوصّل، ومش هيتقبض عليه.';
+
+  @override
+  String get cancelOrderConfirm => 'تلغي الأوردر ده؟ هيفضل متسجل كملغي.';
+
+  @override
+  String get orderReturned => 'تم إرجاع الأوردر';
+
+  @override
+  String get orderCancelled => 'تم إلغاء الأوردر';
+
+  @override
+  String get perOrderPricing => 'تسعير بالأوردر';
+
+  @override
+  String get perOrderPricingDesc =>
+      'سعر كل أوردر حسب وقت اليوم بدل سعر الأوردر الثابت والثابت اليومي. البونص بيتطبق فوق السعر زي ما هو.';
+
+  @override
+  String get countReturnedAsNormal => 'المرتجع/الملغي يتحسب زي العادي';
+
+  @override
+  String get countReturnedAsNormalDesc =>
+      'المرتجع والملغي يتحسبوا في المرتب زي الأوردر العادي.';
+
+  @override
+  String get addPricePeriod => 'إضافة فترة سعر';
+
+  @override
+  String get editPricePeriod => 'تعديل فترة السعر';
+
+  @override
+  String get pricePeriodStart => 'البداية';
+
+  @override
+  String get pricePeriodEnd => 'النهاية';
+
+  @override
+  String get pricePeriodPrice => 'السعر';
+
+  @override
+  String get pricePeriodInvalid => 'البداية والنهاية لازم يختلفوا.';
+
+  @override
+  String get pricePeriodOverlap => 'الفترة دي بتتداخل مع فترة تانية.';
+
+  @override
+  String get pricePeriodInvalidPrice => 'السعر لازم يكون 0 أو أكتر.';
 
   @override
   String get startDelivery => 'بدأ التوصيل';

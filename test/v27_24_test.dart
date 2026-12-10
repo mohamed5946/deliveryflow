@@ -96,7 +96,11 @@ void main() {
       final src = File('lib/core/database/models.dart').readAsStringSync();
       expect(src, contains('@HiveField(50)'));
       expect(src, contains('appLockEnabled'));
-      expect(src, contains('..writeByte(51)')); // 51 fields, 0..50
+      // v27.40: the adapter now writes 56 fields (0..56): field 51
+      // (liquid-glass trial) was removed and fields 54/55/56 were
+      // appended for per-order pricing + returned counting.
+      expect(src, contains('..writeByte(56)'));
+      expect(src, isNot(contains('liquidGlassEnabled')));
       expect(src, contains('fields[50] as bool?) ?? false'));
       // Earlier indices untouched.
       expect(src, contains('@HiveField(29)'));

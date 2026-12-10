@@ -1044,6 +1044,135 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
   }
 
+  /// v27.40 "Return order" — from a completed order's details.
+  /// Dialog asks for confirmation (No/Yes, like End Order). YES
+  /// marks the order returned (status 3 -> 4): it leaves the
+  /// delivered count and the salary, and counts in returns. The
+  /// screen stays open on the now-returned order; nothing is
+  /// deleted. Dismiss (back / tap outside): nothing happens. Any
+  /// failure shows a loud blocking error and changes nothing.
+  Future<void> _confirmReturnOrder() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.returnOrder),
+        content: Text(l10n.returnOrderConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.no),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == null || !confirmed || !mounted) return;
+    // Re-read: the status may have changed while the dialog was open.
+    final entry = _entry;
+    if (entry == null || !entry.isCompleted) {
+      _load();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(databaseServiceProvider).markOrderReturned(
+            dateKey: widget.dateKey,
+            entryId: widget.entryId,
+          );
+      ref.read(appLogServiceProvider).info(
+            AppLogCategory.orders,
+            'Order returned: entry ${widget.entryId} on ${widget.dateKey}',
+          );
+      bumpDataVersion(ref);
+      _load();
+      if (!mounted) return;
+      showTopSnackBar(context, AppLocalizations.of(context).orderReturned);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final l10n2 = AppLocalizations.of(context);
+      await _showBlockingError(
+        l10n2.trackingFailedTitle,
+        _errorText(e),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// v27.40 "Cancel order" — from a working order that arrived at
+  /// the customer (status 2 -> 5). YES stops this order's tracking
+  /// (only if THIS order is the tracked one — never another
+  /// order's), cancels arrival prompts, and marks the order
+  /// cancelled: it stays on record, counts in cancelled, and its
+  /// driven distance stays in the day totals. The screen stays
+  /// open on the now-cancelled order. Any failure shows a loud
+  /// blocking error and changes nothing.
+  Future<void> _confirmCancelOrder() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.cancelOrder),
+        content: Text(l10n.cancelOrderConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.no),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == null || !confirmed || !mounted) return;
+    // Re-read: the status may have changed while the dialog was open.
+    final entry = _entry;
+    if (entry == null || !entry.isToMart) {
+      _load();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final svc = ref.read(deliveryTrackingServiceProvider);
+      // Only stop tracking when THIS order is the tracked one.
+      if (svc.trackingOrderId == widget.entryId) {
+        await svc.cancelTracking();
+      }
+      await ref.read(notificationServiceProvider).cancelArrivalPrompts();
+      await ref.read(databaseServiceProvider).markOrderCancelled(
+            dateKey: widget.dateKey,
+            entryId: widget.entryId,
+          );
+      ref.read(appLogServiceProvider).info(
+            AppLogCategory.orders,
+            'Order cancelled: entry ${widget.entryId} on ${widget.dateKey}',
+          );
+      bumpDataVersion(ref);
+      _load();
+      if (!mounted) return;
+      showTopSnackBar(context, AppLocalizations.of(context).orderCancelled);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final l10n2 = AppLocalizations.of(context);
+      await _showBlockingError(
+        l10n2.trackingFailedTitle,
+        _errorText(e),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Customer location for the "توجيه" (Navigate) button: last point of
   /// the recorded OUTGOING trail, falling back to the snapped road
   /// geometry end. Null when no trail was recorded (e.g. orders from
@@ -1074,6 +1203,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       statusLine = l10n.onWayToMart;
     } else if (entry.isCompleted) {
       statusLine = l10n.statusCompleted;
+    } else if (entry.isReturned) {
+      statusLine = l10n.statusReturned;
+    } else if (entry.isCancelled) {
+      statusLine = l10n.statusCancelled;
     } else {
       statusLine = l10n.statusPending;
     }
@@ -1187,7 +1320,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               child: Column(
                 key: _detailsKey,
                 children: [
-                  if (entry.isCompleted) ...[
+                  if (entry.isCompleted || entry.isReturned) ...[
                     _breakdownCard(context, entry),
                     const SizedBox(height: 12),
                   ],
@@ -1199,6 +1332,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                   if (showEndOrderButton(entry)) ...[
                     const SizedBox(height: 12),
                     _endOrderButton(context),
+                  ],
+                  // v27.40 Cancel button, under the two action buttons,
+                  // only once the driver arrived at the customer
+                  // (status 2) — the order can still be cancelled
+                  // before it completes. Unlike End Order's NO path
+                  // (delete), cancelling keeps the order on record.
+                  if (entry.isToMart) ...[
+                    const SizedBox(height: 12),
+                    _cancelOrderButton(context),
                   ],
                   SizedBox(
                       height: 24 + (hasHero ? (overlap - gap) : 0)),
@@ -1247,6 +1389,13 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     } else if (entry.isCompleted) {
       heading = l10n.statusCompleted;
       headingColor = Colors.green;
+    } else if (entry.isReturned) {
+      // v27.40: a returned order reads yellow everywhere it appears.
+      heading = l10n.statusReturned;
+      headingColor = Colors.amber.shade700;
+    } else if (entry.isCancelled) {
+      heading = l10n.statusCancelled;
+      headingColor = Colors.grey;
     } else {
       heading = l10n.statusPending;
       headingColor = scheme.onSurface.withValues(alpha: 0.6);
@@ -1276,12 +1425,23 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               : DateTime.now().difference(
                   DateTime.fromMillisecondsSinceEpoch(
                       entry.pickupTimeMillis!)));
-    } else if (entry.isCompleted) {
+    } else if (entry.isCompleted || entry.isReturned) {
+      // v27.40: a returned order completed delivery first, so its
+      // full round-trip distance and time stand exactly as a
+      // completed order's.
       km = entry.effectiveKmTotal;
       showManualBadge = entry.hasManualKm;
       elapsed = Duration(
           seconds:
               entry.outgoingDurationSec + entry.returnDurationSec);
+    } else if (entry.isCancelled) {
+      // v27.40: cancelled at the customer — only the outgoing leg
+      // ever ran as a delivery leg, so the chips show that leg.
+      // The driven km still counts in the day totals (see the
+      // record getters, which sum every entry regardless of status).
+      km = entry.effectiveKmOut;
+      showManualBadge = entry.isManualOut;
+      elapsed = Duration(seconds: entry.outgoingDurationSec);
     }
 
     Widget chip(IconData icon, String value, {bool manual = false}) {
@@ -1471,14 +1631,45 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               ),
           ],
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: GlassButton(
-              label: l10n.viewDetails,
-              icon: Icons.keyboard_arrow_down_rounded,
-              onPressed: _scrollToDetails,
+          // v27.40: a completed order gets two smaller buttons side
+          // by side — View details and the yellow Return order. Any
+          // other status keeps the single full-width View details.
+          if (entry.isCompleted)
+            Row(
+              children: [
+                Expanded(
+                  child: GlassButton(
+                    compact: true,
+                    label: l10n.viewDetails,
+                    icon: Icons.keyboard_arrow_down_rounded,
+                    onPressed: _scrollToDetails,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GlassButton(
+                    compact: true,
+                    label: l10n.returnOrder,
+                    icon: Icons.undo_rounded,
+                    gradientColors: const [
+                      Color(0xFFFFD54F),
+                      Color(0xFFFFB300),
+                    ],
+                    foregroundColor: Colors.black87,
+                    onPressed: _busy ? null : _confirmReturnOrder,
+                  ),
+                ),
+              ],
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: GlassButton(
+                label: l10n.viewDetails,
+                icon: Icons.keyboard_arrow_down_rounded,
+                onPressed: _scrollToDetails,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1810,6 +2001,22 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         label: _busy ? l10n.pleaseWait : l10n.endOrder,
         icon: Icons.flag_rounded,
         onPressed: _busy ? null : _confirmEndOrder,
+      ),
+    );
+  }
+
+  /// v27.40 Cancel button: the same secondary look as End Order
+  /// (the app has no dedicated destructive style), shown only once
+  /// the driver arrived at the customer. Disabled while [_busy].
+  Widget _cancelOrderButton(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: GlassButton(
+        primary: false,
+        label: _busy ? l10n.pleaseWait : l10n.cancelOrder,
+        icon: Icons.close_rounded,
+        onPressed: _busy ? null : _confirmCancelOrder,
       ),
     );
   }

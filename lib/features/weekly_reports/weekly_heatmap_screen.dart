@@ -35,7 +35,10 @@ class WeeklyHeatmapScreen extends ConsumerWidget {
       final record = db.orderRecord(key);
       if (record == null) continue;
       for (final entry in record.entries) {
-        if (!entry.isCompleted) continue;
+        // v27.40: a returned order completed its trip first, so its
+        // route is real driving history and belongs on the heatmap
+        // exactly like a completed order's.
+        if (!entry.isCompleted && !entry.isReturned) continue;
         _addPoints(points, entry.displayOutLat, entry.displayOutLng);
         _addPoints(points, entry.displayBackLat, entry.displayBackLng);
       }
