@@ -1,7 +1,7 @@
 name: Build DeliveryFlow APK
 
 # TEST BUILD ONLY (branch v27-41-test, 27.42 test): builds a signed release APK
-# from df-v27-43d-source.zip and uploads it as a workflow artifact.
+# from df-v27-43e-source.zip and uploads it as a workflow artifact.
 # It NEVER publishes a release or version manifest, so the in-app
 # updater and existing users are untouched.
 
@@ -20,7 +20,7 @@ jobs:
 
       - name: Overlay test source archive
         run: |
-          unzip -o -q df-v27-43d-source.zip
+          unzip -o -q df-v27-43e-source.zip
           grep '^version:' pubspec.yaml
 
       - name: Restore binary files (stored as base64 text)
@@ -90,7 +90,7 @@ jobs:
           fi
           tail -20 /tmp/diag.log
           if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/diag.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG $line"; done
+            tr '\r' '\n' < /tmp/diag.log | tail -100 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG $line"; done
           fi
           exit $code
 
@@ -104,7 +104,7 @@ jobs:
           code=$?
           tail -5 /tmp/test-utc.log
           if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-utc.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
+            tr '\r' '\n' < /tmp/test-utc.log | tail -100 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit $code
 
@@ -118,7 +118,7 @@ jobs:
           code=$?
           tail -5 /tmp/test-cairo.log
           if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-cairo.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
+            tr '\r' '\n' < /tmp/test-cairo.log | tail -100 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit $code
 
