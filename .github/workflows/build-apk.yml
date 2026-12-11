@@ -1,7 +1,7 @@
 name: Build DeliveryFlow APK
 
 # TEST BUILD ONLY (branch v27-41-test, 27.42 test): builds a signed release APK
-# from df-v27-43e-source.zip and uploads it as a workflow artifact.
+# from df-v27-43f-source.zip and uploads it as a workflow artifact.
 # It NEVER publishes a release or version manifest, so the in-app
 # updater and existing users are untouched.
 
@@ -20,7 +20,7 @@ jobs:
 
       - name: Overlay test source archive
         run: |
-          unzip -o -q df-v27-43e-source.zip
+          unzip -o -q df-v27-43f-source.zip
           grep '^version:' pubspec.yaml
 
       - name: Restore binary files (stored as base64 text)
