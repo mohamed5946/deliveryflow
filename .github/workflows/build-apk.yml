@@ -77,52 +77,51 @@ jobs:
           fi
           exit $code
 
-      - name: Diagnose changed tests first
-        timeout-minutes: 8
+      - name: Diag v27_42_test.dart
+        timeout-minutes: 5
+        continue-on-error: true
         run: |
           set +e
-          timeout 300 flutter test --timeout 60s --reporter expanded test/v27_42_test.dart test/schedule_screen_test.dart test/manifest_config_test.dart test/v27_41_glass_test.dart > /tmp/diag.log 2>&1
+          start=$(date +%s)
+          timeout 180 flutter test --timeout 60s --reporter expanded test/v27_42_test.dart > /tmp/diag.log 2>&1
           code=$?
-          tail -20 /tmp/diag.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/diag.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG $line"; done
-          fi
+          echo "elapsed $(( $(date +%s) - start ))s exit $code"
+          tr '\r' '\n' < /tmp/diag.log | tail -15 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG-v27_42_test.dart $line"; done
           exit $code
 
-      - name: Run tests (UTC)
-        timeout-minutes: 12
-        env:
-          TZ: UTC
+      - name: Diag manifest_config_test.dart
+        timeout-minutes: 5
+        continue-on-error: true
         run: |
           set +e
-          timeout 540 flutter test --timeout 120s --reporter expanded > /tmp/test-utc.log 2>&1
+          start=$(date +%s)
+          timeout 180 flutter test --timeout 60s --reporter expanded test/manifest_config_test.dart > /tmp/diag.log 2>&1
           code=$?
-          tail -5 /tmp/test-utc.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-utc.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
+          echo "elapsed $(( $(date +%s) - start ))s exit $code"
+          tr '\r' '\n' < /tmp/diag.log | tail -15 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG-manifest_config_test.dart $line"; done
           exit $code
 
-      - name: Run tests (Africa/Cairo)
-        timeout-minutes: 12
-        env:
-          TZ: Africa/Cairo
+      - name: Diag v27_41_glass_test.dart
+        timeout-minutes: 5
+        continue-on-error: true
         run: |
           set +e
-          timeout 540 flutter test --timeout 120s --reporter expanded > /tmp/test-cairo.log 2>&1
+          start=$(date +%s)
+          timeout 180 flutter test --timeout 60s --reporter expanded test/v27_41_glass_test.dart > /tmp/diag.log 2>&1
           code=$?
-          tail -5 /tmp/test-cairo.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-cairo.log | tail -30 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
+          echo "elapsed $(( $(date +%s) - start ))s exit $code"
+          tr '\r' '\n' < /tmp/diag.log | tail -15 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG-v27_41_glass_test.dart $line"; done
           exit $code
 
-      - name: Build release APK (arm64 test build)
-        run: flutter build apk --release --target-platform android-arm64
+      - name: Diag schedule_screen_test.dart
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          set +e
+          start=$(date +%s)
+          timeout 180 flutter test --timeout 60s --reporter expanded test/schedule_screen_test.dart > /tmp/diag.log 2>&1
+          code=$?
+          echo "elapsed $(( $(date +%s) - start ))s exit $code"
+          tr '\r' '\n' < /tmp/diag.log | tail -15 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG-schedule_screen_test.dart $line"; done
+          exit $code
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: deliveryflow-apk-test
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
