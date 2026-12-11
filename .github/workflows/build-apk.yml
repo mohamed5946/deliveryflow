@@ -1,7 +1,7 @@
 name: Build DeliveryFlow APK
 
 # TEST BUILD ONLY (branch v27-41-test, 27.42 test): builds a signed release APK
-# from df-v27-42-source.zip and uploads it as a workflow artifact.
+# from df-v27-42b-source.zip and uploads it as a workflow artifact.
 # It NEVER publishes a release or version manifest, so the in-app
 # updater and existing users are untouched.
 
@@ -20,7 +20,7 @@ jobs:
 
       - name: Overlay test source archive
         run: |
-          unzip -o -q df-v27-42-source.zip
+          unzip -o -q df-v27-42b-source.zip
           grep '^version:' pubspec.yaml
 
       - name: Restore binary files (stored as base64 text)
@@ -78,11 +78,12 @@ jobs:
           exit $code
 
       - name: Run tests (UTC)
+        timeout-minutes: 12
         env:
           TZ: UTC
         run: |
           set +e
-          flutter test --reporter expanded > /tmp/test-utc.log 2>&1
+          flutter test --timeout 120s --reporter expanded > /tmp/test-utc.log 2>&1
           code=$?
           tail -5 /tmp/test-utc.log
           if [ $code -ne 0 ]; then
@@ -91,11 +92,12 @@ jobs:
           exit $code
 
       - name: Run tests (Africa/Cairo)
+        timeout-minutes: 12
         env:
           TZ: Africa/Cairo
         run: |
           set +e
-          flutter test --reporter expanded > /tmp/test-cairo.log 2>&1
+          flutter test --timeout 120s --reporter expanded > /tmp/test-cairo.log 2>&1
           code=$?
           tail -5 /tmp/test-cairo.log
           if [ $code -ne 0 ]; then
