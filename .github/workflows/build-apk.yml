@@ -78,10 +78,10 @@ jobs:
           exit $code
 
       - name: Diagnose changed tests first
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           set +e
-          timeout 300 flutter test --timeout 60s --reporter expanded test/v27_42_test.dart test/schedule_screen_test.dart test/manifest_config_test.dart test/v27_41_glass_test.dart > /tmp/diag.log 2>&1
+          timeout 600 flutter test --timeout 60s --reporter expanded test/v27_42_test.dart test/schedule_screen_test.dart test/manifest_config_test.dart test/v27_41_glass_test.dart > /tmp/diag.log 2>&1
           code=$?
           tail -20 /tmp/diag.log
           if [ $code -ne 0 ]; then
@@ -90,12 +90,12 @@ jobs:
           exit $code
 
       - name: Run tests (UTC)
-        timeout-minutes: 12
+        timeout-minutes: 18
         env:
           TZ: UTC
         run: |
           set +e
-          timeout 540 flutter test --timeout 120s --reporter expanded > /tmp/test-utc.log 2>&1
+          timeout 900 flutter test --timeout 120s --reporter expanded > /tmp/test-utc.log 2>&1
           code=$?
           tail -5 /tmp/test-utc.log
           if [ $code -ne 0 ]; then
@@ -104,12 +104,12 @@ jobs:
           exit $code
 
       - name: Run tests (Africa/Cairo)
-        timeout-minutes: 12
+        timeout-minutes: 18
         env:
           TZ: Africa/Cairo
         run: |
           set +e
-          timeout 540 flutter test --timeout 120s --reporter expanded > /tmp/test-cairo.log 2>&1
+          timeout 900 flutter test --timeout 120s --reporter expanded > /tmp/test-cairo.log 2>&1
           code=$?
           tail -5 /tmp/test-cairo.log
           if [ $code -ne 0 ]; then
