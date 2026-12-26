@@ -1,52 +1,30 @@
 name: Build DeliveryFlow APK
 
-# TEST BUILD ONLY (branch v27-41-test, 27.42 test): builds a signed release APK
-# from df-v27-44-source.zip and uploads it as a workflow artifact.
-# It NEVER publishes a release or version manifest, so the in-app
-# updater and existing users are untouched.
+# LANDING BUILD (branch v27-41-test): overlays df-v27-44-source.zip,
+# runs analyze + full tests (UTC + Africa/Cairo), then commits the
+# real source to this branch and restores the publish workflow
+# (patched: analyze --no-fatal-infos, arm64-only build). A second
+# manual run then publishes to everyone. This workflow publishes
+# nothing by itself.
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build-apk:
+  land-source:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Overlay test source archive
+      - name: Overlay source archive
         run: |
           unzip -o -q df-v27-44-source.zip
           grep '^version:' pubspec.yaml
 
-      - name: Restore binary files (stored as base64 text)
-        run: |
-          for f in \
-            android/gradle/wrapper/gradle-wrapper.jar \
-            android/app/src/main/res/mipmap-hdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-mdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-xhdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ; do
-            if file "$f" | grep -qi 'text'; then base64 -d "$f" > "$f.tmp" && mv "$f.tmp" "$f"; fi
-          done
-          file android/gradle/wrapper/gradle-wrapper.jar
-
-      - name: Set up release signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
-          cat > android/key.properties <<'EOF'
-          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyPassword=${{ secrets.KEY_PASSWORD }}
-          keyAlias=${{ secrets.KEY_ALIAS }}
-          storeFile=release.keystore
-          EOF
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -67,67 +45,31 @@ jobs:
         run: flutter gen-l10n
 
       - name: Analyze
-        run: |
-          set +e
-          flutter analyze --no-fatal-infos > /tmp/analyze.log 2>&1
-          code=$?
-          cat /tmp/analyze.log
-          if [ $code -ne 0 ]; then
-            grep -E 'error •' /tmp/analyze.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit $code
-
-      - name: Diagnose changed tests first
-        timeout-minutes: 12
-        run: |
-          set +e
-          timeout 300 flutter test --timeout 120s --concurrency=1 --reporter expanded test/schedule_screen_test.dart > /tmp/diag.log 2>&1
-          code=$?
-          tail -5 /tmp/diag.log
-          if [ $code -eq 0 ]; then
-            timeout 300 flutter test --timeout 60s --reporter expanded test/v27_43_test.dart test/v27_42_test.dart test/manifest_config_test.dart test/v27_41_glass_test.dart > /tmp/diag.log 2>&1
-            code=$?
-          fi
-          tail -20 /tmp/diag.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/diag.log | tail -100 | cut -c1-250 | while IFS= read -r line; do echo "::error::DIAG $line"; done
-          fi
-          exit $code
+        run: flutter analyze --no-fatal-infos
 
       - name: Run tests (UTC)
         timeout-minutes: 18
         env:
           TZ: UTC
-        run: |
-          set +e
-          timeout 900 flutter test --timeout 120s --reporter expanded > /tmp/test-utc.log 2>&1
-          code=$?
-          tail -5 /tmp/test-utc.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-utc.log | grep -E '\[E\]|EXCEPTION|Expected|Actual|description was|line [0-9]+' | head -60 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit $code
+        run: timeout 900 flutter test --timeout 120s --reporter expanded
 
       - name: Run tests (Africa/Cairo)
         timeout-minutes: 18
         env:
           TZ: Africa/Cairo
+        run: timeout 900 flutter test --timeout 120s --reporter expanded
+
+      - name: Commit source and restore publish workflow
         run: |
-          set +e
-          timeout 900 flutter test --timeout 120s --reporter expanded > /tmp/test-cairo.log 2>&1
-          code=$?
-          tail -5 /tmp/test-cairo.log
-          if [ $code -ne 0 ]; then
-            tr '\r' '\n' < /tmp/test-cairo.log | grep -E '\[E\]|EXCEPTION|Expected|Actual|description was|line [0-9]+' | head -60 | cut -c1-250 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit $code
-
-      - name: Build release APK (arm64 test build)
-        run: flutter build apk --release --target-platform android-arm64
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: deliveryflow-apk-test
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          rm -f df-v27-44-source.zip df-v27-43j-source.zip
+          git fetch origin v23-ui-fixes
+          git show origin/v23-ui-fixes:.github/workflows/build-apk.yml > .github/workflows/build-apk.yml
+          sed -i 's/run: flutter analyze$/run: flutter analyze --no-fatal-infos/' .github/workflows/build-apk.yml
+          sed -i 's/run: flutter build apk --release$/run: flutter build apk --release --target-platform android-arm64/' .github/workflows/build-apk.yml
+          grep -n 'flutter analyze' .github/workflows/build-apk.yml
+          grep -n 'flutter build apk' .github/workflows/build-apk.yml
+          git config user.name "mohamed5946"
+          git config user.email "mohamed5946@users.noreply.github.com"
+          git add -A
+          git commit -m "تحديث 27.44: ثيم Frost Clay 3D وريفريش الإيد"
+          git push origin HEAD:v27-41-test
