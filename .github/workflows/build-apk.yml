@@ -62,12 +62,6 @@ jobs:
       - name: Commit source and restore publish workflow
         run: |
           rm -f df-v27-44-source.zip df-v27-43j-source.zip
-          git fetch origin v23-ui-fixes
-          git show origin/v23-ui-fixes:.github/workflows/build-apk.yml > .github/workflows/build-apk.yml
-          sed -i 's/run: flutter analyze$/run: flutter analyze --no-fatal-infos/' .github/workflows/build-apk.yml
-          sed -i 's/run: flutter build apk --release$/run: flutter build apk --release --target-platform android-arm64/' .github/workflows/build-apk.yml
-          grep -n 'flutter analyze' .github/workflows/build-apk.yml
-          grep -n 'flutter build apk' .github/workflows/build-apk.yml
           git config user.name "mohamed5946"
           git config user.email "mohamed5946@users.noreply.github.com"
           git add -A
