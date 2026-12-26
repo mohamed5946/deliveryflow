@@ -373,9 +373,20 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(dayName,
-                      style: text.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  // v27.42: day name on ONE line, never wrapped
+                  // mid-word (Wednesday/Thursday broke as
+                  // "Wednes/day" when the time + chip squeezed
+                  // this column). FittedBox shrinks it to fit
+                  // instead of wrapping or truncating.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(dayName,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: text.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
                   const SizedBox(height: 2),
                   Text(dayDate,
                       style: text.bodySmall?.copyWith(
@@ -408,16 +419,34 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               // worked shows the completed chip instead) — the
               // chip itself is untouched.
               if (d.isWorkingDay) ...[
-                Text(
-                  '${_fmtTime(context, d.startMinutes)} - '
-                  '${_fmtTime(context, d.endMinutes)}',
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                // v27.42: time range yields width (scales down)
+                // before the day name ever wraps.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${_fmtTime(context, d.startMinutes)} - '
+                      '${_fmtTime(context, d.endMinutes)}',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: text.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
               ] else if (_chipFor(i) != ScheduleDayChip.dayOff) ...[
-                Text(
-                  l10n.dayOff,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.dayOff,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: text.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
               ],

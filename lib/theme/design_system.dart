@@ -12,29 +12,33 @@ import 'pressable.dart';
 
 /// Central design tokens for the Liquid Glass aesthetic.
 ///
-/// v27.41 (item 8): unified on the PlayHub v1.3.2 `Glass` widget
-/// structure, then tuned to Apple's system-glass degree at
-/// Mohamed's request (buttons/surfaces must read MORE as glass):
-/// - blur sigma 28, applied ONLY to floating surfaces (nav bar,
-///   dialogs, sheets, menus/overlays, floating banners). Scrolling
-///   list cards keep the translucent fill WITHOUT a BackdropFilter
-///   — blur over a scrolling list is the main jank source and the
-///   fill alone reads as glass over the aurora.
-/// - fill: 3-stop vertical gradient with a brighter top sheen
-///   (specular light catch) falling to a more transparent base:
-///   dark white .10 → .045 → .02 (tinted .18 → .08 → .04), light
-///   white .30 → .16 → .09 (tinted .26 → .15 → .09). More
-///   transparent than the PlayHub values so content behind the
-///   glass stays visible; the strong blur keeps text contrast.
-/// - rim: bright specular hairline — dark white .22, light
-///   primary blue .26 (white is invisible on near-white). Radius
-///   22 default, 16 menus/overlays, 30 dialog body; shadow black
-///   .35, blur 28, offset (0, 14), painted OUTSIDE the clip;
-///   light shadow black .16 (a .35 shadow on light reads as dirt).
-/// - dialogs/sheets are two-layer, Apple presentation style:
-///   full-screen backdrop blur sigma 20 over a light black .32
-///   barrier (dim light enough that the blur reads), body
-///   Glass(blur: true, radius 30, navy tint in dark).
+/// v27.42: Mohamed's Liquid Glass Kit reference — almost fully
+/// transparent CLEAR glass, bright specular edge highlights,
+/// shiny clean rim, no garish colors, light-blue background and
+/// blue accents kept. The v27.41 degree read dirty/dark-smudged
+/// to him (cards over aurora blobs, dialog body text hard to
+/// read), so:
+/// - fill: near-clear 3-stop vertical gradient — light white
+///   .18 → .10 → .05 (tinted .16 → .09 → .05), dark white
+///   .08 → .04 → .015 (tinted .14 → .06 → .03). Floating
+///   emphasis surfaces (dialog body) get a brighter white fill
+///   so dark text keeps high contrast over the blurred backdrop:
+///   light .46 → .34 → .24, dark tint .30 → .20 → .14.
+/// - rim: GRADIENT specular edge (see [_GlassRimPainter]),
+///   brightest at the top edge fading down — light white .95 →
+///   primary blue .18, dark white .55 → white .08. A flat
+///   hairline read as a grey outline; the gradient is what makes
+///   the edge look like polished glass catching light.
+/// - aurora blobs lightened (light opacity .55/.5/.45/.38 →
+///   .34/.30/.26/.22) and light shadow softened (black .16 →
+///   .10) so nothing grey shows through the clear fill.
+/// - blur sigma 28, floating surfaces only (nav bar, dialogs,
+///   sheets, menus/overlays, floating banners); scrolling list
+///   cards keep the clear fill WITHOUT a BackdropFilter.
+/// - dialogs/sheets: full-screen backdrop blur sigma 20 over a
+///   black .20 barrier (was .32 — the heavier dim greyed the
+///   dialog), body Glass(blur: true, emphasis: true, radius 30,
+///   navy tint in dark).
 abstract class GlassTokens {
   static const double radiusL = 22;
   static const double radiusM = 16;
@@ -52,9 +56,10 @@ abstract class GlassTokens {
   /// Full-screen backdrop blur behind a dialog body.
   static const double dialogBackdropSigma = 20;
 
-  /// Dialog/sheet barrier: black at .32 — light dim so the
-  /// sigma-20 backdrop blur reads, Apple-style.
-  static const Color dialogBarrier = Color(0x52000000);
+  /// Dialog/sheet barrier: black at .20 — light dim so the
+  /// sigma-20 backdrop blur reads and the clear dialog body
+  /// stays bright, Apple-style (v27.42, was .32).
+  static const Color dialogBarrier = Color(0x33000000);
 
   /// Navy tint for the dialog body in dark mode (PlayHub).
   static const Color dialogTint = Color(0xFF16283F);
@@ -69,40 +74,47 @@ abstract class GlassTokens {
 
   /// Vertical fill gradient colors for a glass surface.
   /// [tint] null = plain white fill; non-null = tinted fill.
+  /// [emphasis] = floating surface that must stay bright enough
+  /// for high-contrast text over a blurred backdrop (dialog
+  /// body); plain surfaces are near-clear Liquid Glass.
+  /// Frost Clay 3D soft-bevel porcelain gradient (light) & slate clay (dark).
   static List<Color> fillColors({
     required bool isDark,
     Color? tint,
+    bool emphasis = false,
   }) {
-    if (isDark) {
-      return tint == null
-          ? [
-              Colors.white.withValues(alpha: 0.10),
-              Colors.white.withValues(alpha: 0.045),
-              Colors.white.withValues(alpha: 0.02),
-            ]
-          : [
-              tint.withValues(alpha: 0.18),
-              tint.withValues(alpha: 0.08),
-              tint.withValues(alpha: 0.04),
-            ];
+    if (tint != null) {
+      final alphas = isDark
+          ? (emphasis ? const [0.44, 0.32, 0.24] : const [0.24, 0.14, 0.09])
+          : (emphasis ? const [0.88, 0.78, 0.70] : const [0.24, 0.15, 0.10]);
+      return [for (final a in alphas) tint.withValues(alpha: a)];
     }
-    return tint == null
-        ? [
-            Colors.white.withValues(alpha: 0.30),
-            Colors.white.withValues(alpha: 0.16),
-            Colors.white.withValues(alpha: 0.09),
-          ]
-        : [
-            tint.withValues(alpha: 0.26),
-            tint.withValues(alpha: 0.15),
-            tint.withValues(alpha: 0.09),
-          ];
+    if (isDark) {
+      return emphasis
+          ? const [Color(0xEB262E3E), Color(0xE81E2534), Color(0xE8171D29)]
+          : const [Color(0xE6222938), Color(0xE01B212E), Color(0xDC151A25)];
+    }
+    return emphasis
+        ? const [Color(0xFAFFFFFF), Color(0xF5F7FAFF), Color(0xF0E9F0FB)]
+        : const [Color(0xFCFFFFFF), Color(0xF8F7FAFF), Color(0xF5E9F0FB)];
   }
 
-  /// Specular rim color for a glass surface.
-  static Color borderColor(bool isDark) => isDark
-      ? Colors.white.withValues(alpha: 0.22)
-      : LiquidPalette.primaryBlue.withValues(alpha: 0.26);
+  /// Gradient specular rim: brightest at the top edge, fading
+  /// down the sides to a faint base — polished glass catching
+  /// light from above (v27.42 Liquid Glass).
+  static List<Color> rimColors(bool isDark) => isDark
+      ? [
+          Colors.white.withValues(alpha: 0.26),
+          Colors.white.withValues(alpha: 0.10),
+          Colors.black.withValues(alpha: 0.32),
+        ]
+      : [
+          Colors.white.withValues(alpha: 0.98),
+          const Color(0xFFE2ECFA).withValues(alpha: 0.85),
+          const Color(0xFFADC1E4).withValues(alpha: 0.52),
+        ];
+
+  static const List<double> rimStops = [0, 0.45, 1];
 
   /// Bottom scroll clearance so the last item can scroll clear of
   /// the floating nav pill (pill ~76 + 14 margin + breathing),
@@ -114,13 +126,40 @@ abstract class GlassTokens {
       96 + MediaQuery.viewPaddingOf(context).bottom;
 
   /// Drop shadow painted OUTSIDE the clip (see [Glass]).
-  static List<BoxShadow> shadow(bool isDark) => [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.16),
-          blurRadius: 28,
-          offset: const Offset(0, 14),
-        ),
-      ];
+  /// Frost Clay 3D multi-layered tactile elevation shadow.
+  static List<BoxShadow> shadow(bool isDark) => isDark
+      ? [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.48),
+            blurRadius: 24,
+            spreadRadius: -4,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(-2, -2),
+          ),
+        ]
+      : [
+          BoxShadow(
+            color: const Color(0xFF6780B2).withValues(alpha: 0.28),
+            blurRadius: 22,
+            spreadRadius: -5,
+            offset: const Offset(0, 11),
+          ),
+          BoxShadow(
+            color: const Color(0xFF5A72A2).withValues(alpha: 0.14),
+            blurRadius: 9,
+            spreadRadius: -2,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.92),
+            blurRadius: 10,
+            offset: const Offset(-3, -3),
+          ),
+        ];
 }
 
 /// Brand palette — exact colors from the approved Arabic mockup.
@@ -128,16 +167,17 @@ abstract class GlassTokens {
 /// (accents, chart highlights), Glass Tint #E5F1FF (light surfaces),
 /// Dark #1C1C1E (dark surfaces).
 abstract class LiquidPalette {
-  static const Color primaryBlue = Color(0xFF0A84FF);
-  static const Color skyBlue = Color(0xFF5AC8FA);
-  static const Color glassTint = Color(0xFFE5F1FF);
-  static const Color darkSurface = Color(0xFF1C1C1E);
+  static const Color primaryBlue = Color(0xFF2563EB);
+  static const Color skyBlue = Color(0xFF4F94FF);
+  static const Color deepBlue = Color(0xFF1D4ED8);
+  static const Color glassTint = Color(0xFFE9F0FB);
+  static const Color darkSurface = Color(0xFF1A202E);
 
-  // Exact palette from the approved design brief.
-  static const Color backgroundLight = Color(0xFFF5F9FF);
-  static const Color textPrimary = Color(0xFF172B4D);
+  // Frost Clay 3D palette.
+  static const Color backgroundLight = Color(0xFFF3F7FE);
+  static const Color textPrimary = Color(0xFF0F172A);
   static const Color textOnDark = Color(0xFFF5F9FF);
-  static const Color textSecondary = Color(0xFF7890AD);
+  static const Color textSecondary = Color(0xFF64748B);
 
   // Legacy accents (kept for compatibility with older screens).
   static const Color primaryPurple = Color(0xFF8B5CF6);
@@ -150,17 +190,17 @@ abstract class LiquidPalette {
   static const Color info = Color(0xFF3B82F6);
 
   /// The signature brand gradient: primary blue → sky blue.
-  static const List<Color> brandGradient = [primaryBlue, skyBlue];
+  static const List<Color> brandGradient = [skyBlue, primaryBlue, deepBlue];
 
   static LinearGradient get brandGradientLg => const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.58, 1.0],
         colors: brandGradient,
       );
 
   /// Soft tinted surface for cards in light mode (mockup glass tint).
-  static Color cardTint(bool isDark) =>
-      isDark ? darkSurface : glassTint;
+  static Color cardTint(bool isDark) => isDark ? darkSurface : glassTint;
 }
 
 /// The PlayHub v1.3.2 glass surface, ported 1:1 in structure:
@@ -197,8 +237,13 @@ class Glass extends StatelessWidget {
   /// Real backdrop blur (floating surfaces only).
   final bool blur;
 
-  /// Optional fill tint (dark .16 → .05, light .30 → .16).
+  /// Optional fill tint; null = plain clear white fill.
   final Color? tint;
+
+  /// Brighter fill for floating surfaces that carry text over a
+  /// blurred backdrop (dialog body) — see
+  /// [GlassTokens.fillColors]. Plain surfaces stay near-clear.
+  final bool emphasis;
 
   final EdgeInsetsGeometry? padding;
 
@@ -217,14 +262,15 @@ class Glass extends StatelessWidget {
     this.borderRadius,
     this.blur = false,
     this.tint,
+    this.emphasis = false,
     this.padding,
     this.darkSurface = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = darkSurface ||
-        Theme.of(context).brightness == Brightness.dark;
+    final isDark =
+        darkSurface || Theme.of(context).brightness == Brightness.dark;
     final corners = borderRadius ?? BorderRadius.circular(radius);
     final surface = Container(
       padding: padding,
@@ -236,19 +282,43 @@ class Glass extends StatelessWidget {
           stops: darkSurface ? null : GlassTokens.fillStops,
           colors: darkSurface
               ? [
-                  (tint ?? LiquidPalette.darkSurface)
-                      .withValues(alpha: 0.85),
-                  (tint ?? LiquidPalette.darkSurface)
-                      .withValues(alpha: 0.75),
+                  (tint ?? LiquidPalette.darkSurface).withValues(alpha: 0.85),
+                  (tint ?? LiquidPalette.darkSurface).withValues(alpha: 0.75),
                 ]
-              : GlassTokens.fillColors(isDark: isDark, tint: tint),
-        ),
-        border: Border.all(
-          color: GlassTokens.borderColor(isDark),
-          width: 1,
+              : GlassTokens.fillColors(
+                  isDark: isDark,
+                  tint: tint,
+                  // Floating (blurred) surfaces — nav pill,
+                  // dialogs, sheets, menus — take the brighter
+                  // emphasis fill so their text stays readable
+                  // over whatever scrolls behind them; only
+                  // in-flow cards are near-clear.
+                  emphasis: emphasis || blur),
         ),
       ),
       child: child,
+    );
+    // v27.42 Liquid Glass rim: gradient specular edge painted
+    // over the fill, brightest at the top. IgnorePointer so it
+    // never eats taps meant for the child.
+    final rimmed = Stack(
+      children: [
+        surface,
+        Positioned.fill(
+          child: IgnorePointer(
+            // v27.43: cached rim — repainting the gradient edge on
+            // every frame was first-animation jank on weak phones.
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _GlassRimPainter(
+                  borderRadius: corners.resolve(Directionality.of(context)),
+                  colors: GlassTokens.rimColors(isDark),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
     return DecoratedBox(
       // Shadow OUTSIDE the clip so the rounded corners cannot cut
@@ -265,11 +335,74 @@ class Glass extends StatelessWidget {
                   sigmaX: GlassTokens.blurSigma,
                   sigmaY: GlassTokens.blurSigma,
                 ),
-                child: surface,
+                child: rimmed,
               )
-            : surface,
+            : rimmed,
       ),
     );
+  }
+}
+
+/// Paints the Liquid Glass specular rim: a rounded-rect stroke
+/// whose color is a vertical gradient — bright white at the top
+/// edge (light catching the polished edge), fading down the
+/// sides. Plus a soft inner top highlight just inside the rim,
+/// the second light catch that sells thick glass.
+class _GlassRimPainter extends CustomPainter {
+  final BorderRadius borderRadius;
+  final List<Color> colors;
+
+  const _GlassRimPainter({
+    required this.borderRadius,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = borderRadius.toRRect(rect).deflate(0.6);
+    final shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: GlassTokens.rimStops,
+      colors: colors,
+    ).createShader(rect);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = shader,
+    );
+    // Inner top highlight: a fainter, thicker stroke inset by
+    // 2px, masked to the top half by its own fading gradient.
+    final inner = borderRadius.toRRect(rect).deflate(2.2);
+    canvas.drawRRect(
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.center,
+          colors: [
+            colors.first.withValues(alpha: colors.first.a * 0.35),
+            colors.first.withValues(alpha: 0),
+          ],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter old) {
+    if (old.borderRadius != borderRadius) return true;
+    // Value compare: rimColors() builds a fresh list per build,
+    // so identity compare repainted every frame (v27.43 fix).
+    if (old.colors.length != colors.length) return true;
+    for (var i = 0; i < colors.length; i++) {
+      if (old.colors[i] != colors[i]) return true;
+    }
+    return false;
   }
 }
 
@@ -284,6 +417,7 @@ class GlassCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool blur;
   final Color? tint;
+  final bool emphasis;
 
   const GlassCard({
     super.key,
@@ -293,6 +427,7 @@ class GlassCard extends StatelessWidget {
     this.onTap,
     this.blur = false,
     this.tint,
+    this.emphasis = false,
   });
 
   @override
@@ -301,6 +436,7 @@ class GlassCard extends StatelessWidget {
       radius: borderRadius,
       blur: blur,
       tint: tint,
+      emphasis: emphasis,
       padding: padding,
       child: child,
     );
@@ -354,91 +490,106 @@ class GlassButton extends StatelessWidget {
         (primary
             ? LiquidPalette.brandGradient
             : (isDark
-                ? [Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.05)]
-                // v27.41: light secondary button uses the glass
-                // fill degree, not the old near-opaque .9 → .6.
-                : [Colors.white.withValues(alpha: 0.26), Colors.white.withValues(alpha: 0.12)]));
+                ? const [Color(0xFF262F40), Color(0xFF1A202E)]
+                : const [Color(0xFFFFFFFF), Color(0xFFF4F8FF), Color(0xFFE7EFFA)]));
     final foreground =
         foregroundColor ?? (primary ? Colors.white : scheme.onSurface);
-    // v23: narrow phones (~360dp and below) give each button in a 2-button
-    // row only ~160dp. Shrink horizontal padding so the label has room.
     final narrow = MediaQuery.of(context).size.width < 380;
+    final pillRadius = BorderRadius.circular(999);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(GlassTokens.radiusM),
-        gradient: LinearGradient(colors: colors),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.35 : 0.7),
-          width: 1,
+        borderRadius: pillRadius,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (gradientColors != null
-                    ? gradientColors!.first
-                    : (primary ? scheme.primary : Colors.black))
-                .withValues(alpha: 0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(
+          color: primary
+              ? Colors.white.withValues(alpha: 0.40)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.white.withValues(alpha: 0.95)),
+          width: 1.2,
+        ),
+        boxShadow: primary || gradientColors != null
+            ? [
+                BoxShadow(
+                  color: (gradientColors != null
+                          ? gradientColors!.first
+                          : LiquidPalette.primaryBlue)
+                      .withValues(alpha: 0.42),
+                  blurRadius: 20,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: (gradientColors != null
+                          ? gradientColors!.last
+                          : LiquidPalette.deepBlue)
+                      .withValues(alpha: 0.26),
+                  blurRadius: 8,
+                  spreadRadius: -2,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : GlassTokens.shadow(isDark),
       ),
       child: Pressable(
-        // InkWell below handles the tap + ripple; Pressable adds the
-        // tactile scale even when onPressed is null (disabled button).
         scaleOnly: true,
         child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(GlassTokens.radiusM),
-          onTap: onPressed,
-          child: Padding(
-            // v23: adaptive padding — tighter on narrow phones so long
-            // Arabic labels fit; the FittedBox below shrinks the label
-            // instead of letting it paint outside the button.
-            padding: EdgeInsets.symmetric(
-                horizontal: narrow ? 14 : 22, vertical: compact ? 10 : 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  // Optical nudge: Arabic glyphs sit slightly above the
-                  // geometric center of their line box, so a perfectly
-                  // centered icon looks low next to them.
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Icon(icon,
-                        size: compact ? 18 : 20, color: foreground),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                // v23: Flexible + FittedBox.scaleDown — the label shrinks
-                // to fit the available width instead of overflowing the
-                // button (seen with "عرض تفاصيل الأسبوع" at ~360dp).
-                // maxLines: 1 keeps the button height stable.
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.center,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: compact ? 15 : 16,
-                        fontWeight: FontWeight.w700,
-                        color: foreground,
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: pillRadius,
+            onTap: onPressed,
+            child: Padding(
+              // v23: adaptive padding — tighter on narrow phones so long
+              // Arabic labels fit; the FittedBox below shrinks the label
+              // instead of letting it paint outside the button.
+              padding: EdgeInsets.symmetric(
+                  horizontal: narrow ? 14 : 22, vertical: compact ? 10 : 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    // Optical nudge: Arabic glyphs sit slightly above the
+                    // geometric center of their line box, so a perfectly
+                    // centered icon looks low next to them.
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Icon(icon,
+                          size: compact ? 18 : 20, color: foreground),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  // v23: Flexible + FittedBox.scaleDown — the label shrinks
+                  // to fit the available width instead of overflowing the
+                  // button (seen with "عرض تفاصيل الأسبوع" at ~360dp).
+                  // maxLines: 1 keeps the button height stable.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: compact ? 15 : 16,
+                          fontWeight: FontWeight.w700,
+                          color: foreground,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -496,8 +647,7 @@ class StatTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: text.bodySmall?.copyWith(
-                  color:
-                      text.bodySmall?.color?.withValues(alpha: 0.75),
+                  color: text.bodySmall?.color?.withValues(alpha: 0.75),
                   fontWeight: FontWeight.w600)),
         ],
       ),
@@ -550,11 +700,10 @@ class EmptyState extends StatelessWidget {
                 style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text(body,
-                style: text.bodyMedium,
-                textAlign: TextAlign.center),
+            Text(body, style: text.bodyMedium, textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            GlassButton(label: actionLabel, onPressed: onAction, icon: Icons.add),
+            GlassButton(
+                label: actionLabel, onPressed: onAction, icon: Icons.add),
           ],
         ),
       ),
@@ -644,8 +793,7 @@ class DeliveryLoadingBar extends StatefulWidget {
   });
 
   @override
-  State<DeliveryLoadingBar> createState() =>
-      _DeliveryLoadingBarState();
+  State<DeliveryLoadingBar> createState() => _DeliveryLoadingBarState();
 }
 
 class _DeliveryLoadingBarState extends State<DeliveryLoadingBar>
@@ -684,8 +832,7 @@ class _DeliveryLoadingBarState extends State<DeliveryLoadingBar>
           builder: (context, _) {
             // Real progress when provided (clamped); otherwise the
             // legacy looping ride.
-            final t =
-                widget.progress?.clamp(0.0, 1.0) ?? _controller.value;
+            final t = widget.progress?.clamp(0.0, 1.0) ?? _controller.value;
             final rideWidth = widget.width - _scooterSize;
             final scooterX = t * rideWidth;
             // Blue trail covers everything behind the scooter's center.
@@ -699,8 +846,7 @@ class _DeliveryLoadingBarState extends State<DeliveryLoadingBar>
                   height: widget.trackHeight,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(
-                        widget.trackHeight / 2),
+                    borderRadius: BorderRadius.circular(widget.trackHeight / 2),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.12),
@@ -716,8 +862,7 @@ class _DeliveryLoadingBarState extends State<DeliveryLoadingBar>
                   height: widget.trackHeight,
                   decoration: BoxDecoration(
                     color: LiquidPalette.primaryBlue,
-                    borderRadius: BorderRadius.circular(
-                        widget.trackHeight / 2),
+                    borderRadius: BorderRadius.circular(widget.trackHeight / 2),
                   ),
                 ),
                 // The scooter.
@@ -732,8 +877,8 @@ class _DeliveryLoadingBarState extends State<DeliveryLoadingBar>
                       gradient: LiquidPalette.brandGradientLg,
                       boxShadow: [
                         BoxShadow(
-                          color: LiquidPalette.primaryBlue
-                              .withValues(alpha: 0.4),
+                          color:
+                              LiquidPalette.primaryBlue.withValues(alpha: 0.4),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -764,8 +909,7 @@ class AuroraBackground extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final presetId =
-        ref.watch(settingsProvider.select((s) => s.themePreset));
+    final presetId = ref.watch(settingsProvider.select((s) => s.themePreset));
     final preset = AppThemePreset.of(presetId);
     final blobs = isDark ? preset.auroraDark : preset.auroraLight;
     final bg = isDark ? preset.bgDark : preset.bgLight;
@@ -791,28 +935,28 @@ class AuroraBackground extends ConsumerWidget {
               left: -70,
               size: 330,
               color: blobs[0],
-              opacity: isDark ? 0.14 : 0.55,
+              opacity: isDark ? 0.14 : 0.34,
             ),
             _blob(
               top: 130,
               right: -90,
               size: 290,
               color: blobs[1],
-              opacity: isDark ? 0.10 : 0.5,
+              opacity: isDark ? 0.10 : 0.30,
             ),
             _blob(
               bottom: -70,
               left: 30,
               size: 310,
               color: blobs[2],
-              opacity: isDark ? 0.08 : 0.45,
+              opacity: isDark ? 0.08 : 0.26,
             ),
             _blob(
               bottom: 90,
               right: 50,
               size: 240,
               color: blobs[3],
-              opacity: isDark ? 0.06 : 0.38,
+              opacity: isDark ? 0.06 : 0.22,
             ),
           ],
         ),
@@ -887,8 +1031,7 @@ class GlassScaffold extends StatelessWidget {
           const AuroraBackground(),
           if (appBar != null)
             Padding(
-              padding:
-                  EdgeInsets.only(top: topInset + kToolbarHeight),
+              padding: EdgeInsets.only(top: topInset + kToolbarHeight),
               child: body,
             )
           else
@@ -912,8 +1055,7 @@ class ManualBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.amber.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(6),
-        border:
-            Border.all(color: Colors.amber.withValues(alpha: 0.55)),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.55)),
       ),
       child: Text(
         l10n.manualBadge,
@@ -957,8 +1099,7 @@ class GlassNavBar extends StatelessWidget {
       child: Glass(
         blur: true,
         radius: GlassTokens.radiusNav,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
@@ -978,16 +1119,15 @@ class GlassNavBar extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
-        padding: EdgeInsets.symmetric(
-            horizontal: selected ? 16 : 10, vertical: 8),
+        padding:
+            EdgeInsets.symmetric(horizontal: selected ? 16 : 10, vertical: 8),
         decoration: selected
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: LiquidPalette.brandGradientLg,
                 boxShadow: [
                   BoxShadow(
-                    color: LiquidPalette.primaryBlue
-                        .withValues(alpha: 0.4),
+                    color: LiquidPalette.primaryBlue.withValues(alpha: 0.4),
                     blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
@@ -1000,7 +1140,9 @@ class GlassNavBar extends StatelessWidget {
             Icon(
               selected ? selectedIcons[i] : icons[i],
               size: 24,
-              color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.6),
+              color: selected
+                  ? Colors.white
+                  : scheme.onSurface.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 2),
             Text(
@@ -1008,7 +1150,9 @@ class GlassNavBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.6),
+                color: selected
+                    ? Colors.white
+                    : scheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
           ],
@@ -1042,9 +1186,35 @@ class ProgressRing extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = Theme.of(context).textTheme;
     final p = progress.clamp(0.0, 1.0);
-    return SizedBox(
+    final innerSize = size - strokeWidth * 2 - 4;
+    return Container(
       width: size,
       height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF121722), Color(0xFF1D2433)]
+              : const [Color(0xFFDBE4F4), Color(0xFFE9F0FB)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.45)
+                : const Color(0xFF647CAA).withValues(alpha: 0.22),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          if (!isDark)
+            const BoxShadow(
+              color: Colors.white,
+              blurRadius: 4,
+              offset: Offset(0, -1),
+            ),
+        ],
+      ),
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -1054,31 +1224,49 @@ class ProgressRing extends StatelessWidget {
               progress: p,
               strokeWidth: strokeWidth,
               trackColor: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : LiquidPalette.primaryBlue.withValues(alpha: 0.15),
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFCFDCEF),
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                centerTop,
-                style: text.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: LiquidPalette.primaryBlue,
-                  height: 1.0,
-                ),
+          Container(
+            width: innerSize > 32 ? innerSize : size * 0.68,
+            height: innerSize > 32 ? innerSize : size * 0.68,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? const [Color(0xFF252D3D), Color(0xFF1A202D)]
+                    : const [Color(0xFFFFFFFF), Color(0xFFF4F8FF), Color(0xFFE8EFFB)],
               ),
-              const SizedBox(height: 2),
-              Text(
-                centerBottom,
-                style: text.bodySmall?.copyWith(
-                  color: text.bodySmall?.color?.withValues(alpha: 0.65),
-                  fontWeight: FontWeight.w600,
+              boxShadow: GlassTokens.shadow(isDark),
+            ),
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  centerTop,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: LiquidPalette.primaryBlue,
+                    height: 1.0,
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+                if (centerBottom.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    centerBottom,
+                    style: text.bodySmall?.copyWith(
+                      color: text.bodySmall?.color?.withValues(alpha: 0.65),
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -1167,8 +1355,7 @@ class WeekDayStrip extends StatelessWidget {
     // rebuilds this strip immediately — no restart). Previously this
     // was a hardcoded Arabic list, which is why the strip stayed
     // Arabic after switching the app to English.
-    final dayNames =
-        weekdayNames(Localizations.localeOf(context).languageCode);
+    final dayNames = weekdayNames(Localizations.localeOf(context).languageCode);
     final today = DateTime.now();
     final todayKey = DateTime(today.year, today.month, today.day);
     return Row(
@@ -1182,45 +1369,61 @@ class WeekDayStrip extends StatelessWidget {
                 final isToday = dayKey == todayKey;
                 final isHighlighted = highlightedDay != null
                     ? dayKey ==
-                        DateTime(highlightedDay!.year,
-                            highlightedDay!.month, highlightedDay!.day)
+                        DateTime(highlightedDay!.year, highlightedDay!.month,
+                            highlightedDay!.day)
                     : isToday;
-                final cell = Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                final cell = AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
                   padding:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                  // Center the column: without this the day number sits
-                  // off-center inside the pill (Container defaults to
-                  // top-left placement).
+                      const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
                   alignment: Alignment.center,
+                  transform: Matrix4.translationValues(
+                    0,
+                    isHighlighted ? -2.0 : 0.0,
+                    0,
+                  ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(15),
                     gradient: isHighlighted
                         ? LiquidPalette.brandGradientLg
-                        : null,
-                    color: isHighlighted
-                        ? null
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.white.withValues(alpha: 0.65)),
+                        : LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: isDark
+                                ? const [Color(0xFF252D3D), Color(0xFF1B212E)]
+                                : const [Color(0xFFFFFFFF), Color(0xFFF5F9FF), Color(0xFFE8EFFB)],
+                          ),
                     border: Border.all(
                       color: isHighlighted
-                          ? Colors.transparent
+                          ? Colors.white.withValues(alpha: 0.38)
                           : (isDark
-                              ? Colors.white.withValues(alpha: 0.10)
-                              : LiquidPalette.primaryBlue
-                                  .withValues(alpha: 0.12)),
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : Colors.white.withValues(alpha: 0.94)),
+                      width: 1.1,
                     ),
                     boxShadow: isHighlighted
                         ? [
                             BoxShadow(
                               color: LiquidPalette.primaryBlue
-                                  .withValues(alpha: 0.35),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
+                                  .withValues(alpha: 0.42),
+                              blurRadius: 14,
+                              spreadRadius: -3,
+                              offset: const Offset(0, 6),
                             ),
                           ]
-                        : null,
+                        : [
+                            BoxShadow(
+                              color: (isDark
+                                      ? Colors.black
+                                      : const Color(0xFF6780B2))
+                                  .withValues(alpha: isDark ? 0.32 : 0.20),
+                              blurRadius: 10,
+                              spreadRadius: -3,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1234,8 +1437,7 @@ class WeekDayStrip extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: isHighlighted
                               ? Colors.white
-                              : text.bodySmall?.color
-                                  ?.withValues(alpha: 0.65),
+                              : text.bodySmall?.color?.withValues(alpha: 0.65),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1296,16 +1498,14 @@ class SectionHeader extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: text.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           if (actionLabel != null)
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -1327,7 +1527,7 @@ class SectionHeader extends StatelessWidget {
 /// Frosted-glass dialog — the PlayHub v1.3.2 two-layer treatment:
 ///
 ///   1. a full-screen backdrop blur (sigma 20) behind the dialog,
-///      over the black .32 barrier;
+///      over the black .20 barrier;
 ///   2. the body: Glass(blur: true, radius 30, navy tint in dark
 ///      mode; plain light glass fill in light mode, where a navy
 ///      tint would fight the dark text).
@@ -1392,8 +1592,7 @@ class GlassDialog extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               // Same width envelope as Material's AlertDialog.
-              constraints:
-                  const BoxConstraints(minWidth: 280, maxWidth: 560),
+              constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
               child: IntrinsicWidth(
                 // Material ancestor for ink/text-field content,
                 // scoped to the body only (transparency paints
@@ -1402,18 +1601,22 @@ class GlassDialog extends StatelessWidget {
                   type: MaterialType.transparency,
                   child: Glass(
                     blur: true,
+                    // v27.42: brighter emphasis fill so the body
+                    // text keeps high contrast over the blurred
+                    // backdrop (Mohamed: dialog text was hard
+                    // to read on the clear fill).
+                    emphasis: true,
                     radius: GlassTokens.radiusDialog,
                     tint: isDark ? GlassTokens.dialogTint : null,
-                    padding:
-                        const EdgeInsets.fromLTRB(22, 20, 22, 14),
+                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (title != null) ...[
                           DefaultTextStyle(
-                            style: text.titleLarge!.copyWith(
-                                fontWeight: FontWeight.w800),
+                            style: text.titleLarge!
+                                .copyWith(fontWeight: FontWeight.w800),
                             child: title!,
                           ),
                           const SizedBox(height: 12),
@@ -1425,20 +1628,71 @@ class GlassDialog extends StatelessWidget {
                         // contents keep their sizing behavior.
                         if (content != null)
                           DefaultTextStyle(
+                            // v27.42: dialog body text bigger,
+                            // heavier, full-strength color — the
+                            // title read fine, the body did not.
                             style: text.bodyMedium!.copyWith(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.9),
+                              fontSize: 15.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white
+                                  : LiquidPalette.textPrimary,
                             ),
                             child: content!,
                           ),
                         if (actions.isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          OverflowBar(
-                            alignment: MainAxisAlignment.end,
-                            spacing: 8,
-                            overflowAlignment:
-                                OverflowBarAlignment.end,
-                            children: actions,
+                          // v27.42: every dialog action is a real
+                          // pill — «No»/cancel a clear-glass pill
+                          // with dark text (it used to be bare
+                          // text, barely visible), confirm a
+                          // filled blue pill. Central theme so
+                          // all 50+ call sites inherit; explicit
+                          // per-button styles still win.
+                          Theme(
+                            data: theme.copyWith(
+                              textButtonTheme: TextButtonThemeData(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: isDark
+                                      ? Colors.white
+                                      : LiquidPalette.textPrimary,
+                                  backgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.white.withValues(alpha: 0.55),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 10),
+                                  shape: StadiumBorder(
+                                    side: BorderSide(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.35)
+                                          : Colors.white.withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              filledButtonTheme: FilledButtonThemeData(
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 22, vertical: 10),
+                                  shape: const StadiumBorder(),
+                                  textStyle: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            child: OverflowBar(
+                              alignment: MainAxisAlignment.end,
+                              spacing: 8,
+                              overflowAlignment: OverflowBarAlignment.end,
+                              children: actions,
+                            ),
                           ),
                         ],
                       ],
@@ -1466,7 +1720,7 @@ class GlassAlertDialog extends GlassDialog {
   });
 }
 
-/// Shows a [GlassDialog] with the Apple barrier (black .32 +
+/// Shows a [GlassDialog] with the Apple barrier (black .20 +
 /// sigma-20 backdrop blur of the whole app behind it).
 ///
 /// Uses the nearest navigator (useRootNavigator: false) so the dialog
@@ -1494,7 +1748,7 @@ Future<T?> showGlassDialog<T>({
 
 /// Shows a glass bottom sheet with the same Apple presentation as
 /// [showGlassDialog]: the whole app behind the sheet blurs
-/// (sigma 20) over the light black .32 barrier.
+/// (sigma 20) over the light black .20 barrier.
 ///
 /// The blur layer overflows upward beyond the sheet bounds
 /// (Stack clip none, IgnorePointer), so the sheet keeps its

@@ -123,7 +123,10 @@ class DayOrdersScreen extends ConsumerWidget {
               ),
             )
           : StaggeredList(
-              padding: GlassTokens.screenPadding,
+              // v27.42: pushed over the shell — last row must
+              // scroll clear of the floating nav pill.
+              padding: EdgeInsets.fromLTRB(16, 16, 16,
+                  16 + GlassTokens.navClearanceOf(context)),
               itemCount: entries.length + (showUndetailedNote ? 1 : 0),
               itemBuilder: (ctx, i) {
                 // v27.41: the undetailed remainder rides along as

@@ -182,7 +182,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             tabIndex: 2,
             child: StaggeredScope(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
                 children: [
                   Text(range,
                       style: text.titleMedium
@@ -379,7 +380,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             error: (_, __) => const SizedBox.shrink(),
                             data: (p) => Column(
                               children: [
-                                _kv('${l10n.totalOrders} (${l10n.vsLastWeek})',
+                                _kv(
+                                    '${l10n.totalOrders} (${l10n.vsLastWeek})',
                                     _delta(r.totalOrdersAll, p.totalOrdersAll),
                                     text),
                                 _kv(
@@ -496,7 +498,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          // v27.43: nav clearance so the last weeks are not hidden
+          // behind the floating nav pill (Mohamed's screenshot).
+          padding: EdgeInsets.fromLTRB(
+              16, 0, 16, 16 + GlassTokens.navClearanceOf(sheetContext)),
           child: GlassCard(
             blur: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -507,6 +512,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               child: StaggeredScope(
                 child: ListView(
                   shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 8),
                   children: [
                     Text(l10n.pdfExportScopeTitle,
                         style: Theme.of(sheetContext)
@@ -700,10 +706,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     // orders were bulk-logged (no counted entries) no longer shows 0/0.
     // v27.40: returned/cancelled follow the counting setting, and
     // their rows only appear when the day actually has any.
-    final countReturnedAsNormal = ref.watch(
-        settingsProvider.select((s) => s.countReturnedAsNormal));
-    final tallies = daySummaryTallies(rec,
-        countReturnedAsNormal: countReturnedAsNormal);
+    final countReturnedAsNormal =
+        ref.watch(settingsProvider.select((s) => s.countReturnedAsNormal));
+    final tallies =
+        daySummaryTallies(rec, countReturnedAsNormal: countReturnedAsNormal);
     final completed = tallies.completed;
     final inProgress = tallies.inProgress;
     final pending = tallies.pending;
@@ -789,8 +795,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           breakdownRow(l10n.statusPending, pending, Colors.grey,
               Icons.hourglass_empty_rounded),
           if (returned > 0)
-            breakdownRow(l10n.statusReturned, returned,
-                Colors.amber.shade700, Icons.undo_rounded),
+            breakdownRow(l10n.statusReturned, returned, Colors.amber.shade700,
+                Icons.undo_rounded),
           if (cancelled > 0)
             breakdownRow(l10n.statusCancelled, cancelled, Colors.grey,
                 Icons.cancel_outlined),
@@ -1265,8 +1271,7 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
     return FutureBuilder<List<CloudAdjustment>>(
       future: backend.listAdjustments(account.uid),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting ||
-            snap.hasError) {
+        if (snap.connectionState == ConnectionState.waiting || snap.hasError) {
           return const SizedBox.shrink();
         }
         final week = adjustmentsForWeek(
@@ -1305,9 +1310,7 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
                               ? Icons.add_circle_rounded
                               : Icons.remove_circle_rounded,
                           size: 18,
-                          color: a.isBonus
-                              ? scheme.primary
-                              : scheme.error,
+                          color: a.isBonus ? scheme.primary : scheme.error,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1322,8 +1325,8 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
                               Text(
                                 '${DateFormat('d/M/yyyy').format(DateTime.fromMillisecondsSinceEpoch(a.createdAtMillis).toLocal())} · من المدير',
                                 style: text.bodySmall?.copyWith(
-                                  color: scheme.onSurface
-                                      .withValues(alpha: 0.6),
+                                  color:
+                                      scheme.onSurface.withValues(alpha: 0.6),
                                 ),
                               ),
                             ],

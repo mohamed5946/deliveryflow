@@ -32,23 +32,23 @@ class AppThemePreset {
   static const List<AppThemePreset> all = [
     AppThemePreset(
       id: 0,
-      nameAr: 'الأساسي',
-      nameEn: 'Default',
-      seed: Color(0xFF0A84FF),
+      nameAr: 'الأساسي (Frost Clay 3D)',
+      nameEn: 'Frost Clay 3D',
+      seed: Color(0xFF2563EB),
       auroraDark: [
-        Color(0xFF0A84FF),
-        Color(0xFF5AC8FA),
-        Color(0xFF004FC4),
-        Color(0xFF7DD3FC),
+        Color(0xFF2563EB),
+        Color(0xFF4F94FF),
+        Color(0xFF1D4ED8),
+        Color(0xFF38BDF8),
       ],
       auroraLight: [
-        Color(0xFF9ECDFF),
-        Color(0xFFBDE3FF),
-        Color(0xFF5AC8FA),
-        Color(0xFFD6EBFF),
+        Color(0xFFDCEBFF),
+        Color(0xFFE4EFFC),
+        Color(0xFFC8E1FF),
+        Color(0xFFE9F2FE),
       ],
-      bgDark: [Color(0xFF1C1C1E), Color(0xFF101012)],
-      bgLight: [Color(0xFFE5F1FF), Color(0xFFFFFFFF)],
+      bgDark: [Color(0xFF151923), Color(0xFF0E1118)],
+      bgLight: [Color(0xFFF3F7FE), Color(0xFFE5EEF9)],
     ),
     AppThemePreset(
       id: 1,
@@ -289,7 +289,7 @@ class AppTheme {
             states.contains(WidgetState.selected) ? Colors.white : null),
         trackColor: WidgetStateProperty.resolveWith((states) =>
             states.contains(WidgetState.selected)
-                ? const Color(0xFF0A84FF)
+                ? const Color(0xFF2563EB)
                 : null),
       ),
       textTheme: _textTheme(Brightness.dark),
@@ -307,7 +307,7 @@ class AppTheme {
       seedColor: preset.seed,
       brightness: Brightness.light,
     ).copyWith(
-      surface: const Color(0xFFE5F1FF),
+      surface: const Color(0xFFF3F7FE),
       surfaceContainerHighest: Colors.white,
     );
     return ThemeData(
@@ -352,7 +352,7 @@ class AppTheme {
             states.contains(WidgetState.selected) ? Colors.white : null),
         trackColor: WidgetStateProperty.resolveWith((states) =>
             states.contains(WidgetState.selected)
-                ? const Color(0xFF0A84FF)
+                ? const Color(0xFF2563EB)
                 : null),
       ),
       textTheme: _textTheme(Brightness.light),
@@ -381,7 +381,7 @@ class AppTheme {
         side: BorderSide(
           color: isDark
               ? Colors.white.withValues(alpha: 0.22)
-              : const Color(0xFF0A84FF).withValues(alpha: 0.26),
+              : const Color(0xFF2563EB).withValues(alpha: 0.26),
         ),
       ),
       insetPadding:
@@ -397,7 +397,7 @@ class AppTheme {
       modalElevation: 0,
       surfaceTintColor: Colors.transparent,
       // Apple sheet barrier: black .32 (mirrors GlassTokens).
-      modalBarrierColor: Color(0x52000000),
+      modalBarrierColor: Color(0x33000000),
       // Clip.none so the Glass body's own shadow is not cut by the
       // sheet Material; Glass clips itself.
       clipBehavior: Clip.none,
@@ -449,7 +449,7 @@ class AppTheme {
         side: BorderSide(
           color: isDark
               ? Colors.white.withValues(alpha: 0.22)
-              : const Color(0xFF0A84FF).withValues(alpha: 0.26),
+              : const Color(0xFF2563EB).withValues(alpha: 0.26),
         ),
       ),
     );

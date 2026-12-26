@@ -294,7 +294,9 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
           ),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          // v27.42: pushed over the shell — clear the nav pill.
+          padding: EdgeInsets.fromLTRB(16, 8, 16,
+              24 + GlassTokens.navClearanceOf(context)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

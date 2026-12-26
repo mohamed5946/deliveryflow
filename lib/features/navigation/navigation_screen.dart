@@ -961,7 +961,9 @@ class _NavigationScreenState extends State<NavigationScreen>
           if (!_following && _current != null && !_denied)
             Positioned(
               right: 16,
-              bottom: 210,
+              // v27.42: raised by nav clearance (pushed over the
+              // shell; the pill covered the info card below).
+              bottom: 210 + GlassTokens.navClearanceOf(context),
               child: Pressable(
                 onTap: _recenter,
                 child: Tooltip(
@@ -993,7 +995,7 @@ class _NavigationScreenState extends State<NavigationScreen>
           if (!_denied)
             Positioned(
               right: 16,
-              bottom: 282,
+              bottom: 282 + GlassTokens.navClearanceOf(context),
               child: Pressable(
                 onTap: _cycleMapMode,
                 child: Tooltip(
@@ -1041,7 +1043,7 @@ class _NavigationScreenState extends State<NavigationScreen>
           if (!_denied)
             Positioned(
               right: 16,
-              bottom: 354,
+              bottom: 354 + GlassTokens.navClearanceOf(context),
               child: Pressable(
                 onTap: _openInGoogleMaps,
                 child: Tooltip(
@@ -1124,7 +1126,7 @@ class _NavigationScreenState extends State<NavigationScreen>
           Positioned(
             left: 16,
             right: 16,
-            bottom: 24,
+            bottom: 24 + GlassTokens.navClearanceOf(context),
             child: _infoCard(context, l10n, text),
           ),
         ],

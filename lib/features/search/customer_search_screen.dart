@@ -84,7 +84,10 @@ class _CustomerSearchScreenState
     return GlassScaffold(
       appBar: AppBar(title: Text(l10n.searchCustomers)),
       body: Padding(
-        padding: GlassTokens.screenPadding,
+        // v27.42: pushed over the shell — results must end above
+        // the floating nav pill, not under it.
+        padding: EdgeInsets.fromLTRB(16, 16, 16,
+            16 + GlassTokens.navClearanceOf(context)),
         child: Column(
           children: [
             GlassCard(

@@ -3109,7 +3109,9 @@ class _ProfileDetailPage extends ConsumerWidget {
     return GlassScaffold(
       appBar: AppBar(title: Text(title)),
       body: SingleChildScrollView(
-        padding: GlassTokens.screenPadding,
+        // v27.42: pushed over the shell — clear the nav pill.
+        padding: EdgeInsets.fromLTRB(16, 16, 16,
+            16 + GlassTokens.navClearanceOf(context)),
         child: bodyBuilder(context, ref),
       ),
     );

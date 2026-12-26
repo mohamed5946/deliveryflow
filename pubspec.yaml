@@ -1,7 +1,7 @@
 name: deliveryflow
 description: DeliveryFlow - weekly schedules, order tracking, working hours and reports for delivery drivers.
 publish_to: 'none'
-version: 27.41.0+75
+version: 27.44.0+78
 
 environment:
   sdk: ^3.6.0
@@ -54,6 +54,8 @@ flutter:
   generate: true
   assets:
     - assets/icon/app_icon.png
+  shaders:
+    - shaders/frost_clay_hand.frag
   fonts:
     - family: Cairo
       fonts:

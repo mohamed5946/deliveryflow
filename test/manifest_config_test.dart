@@ -55,5 +55,15 @@ void main() {
           contains(
               'com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver'));
     });
+
+    // v27.42: without the ACTION receiver, the «لا» button on the
+    // arrival prompt broadcast to a nonexistent component — the
+    // tap was silently dropped and arrival auto-confirmed.
+    test('notification action receiver stays declared (v27.42)', () {
+      expect(
+          manifest,
+          contains(
+              'com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver'));
+    });
   });
 }

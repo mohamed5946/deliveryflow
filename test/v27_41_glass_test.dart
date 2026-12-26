@@ -5,14 +5,15 @@ import 'package:deliveryflow/theme/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// v27.41 item 8: glass tokens, pinned. PlayHub v1.3.2 structure
-/// tuned to Apple's system-glass degree at Mohamed's request:
-/// blur sigma 28, 3-stop fill with top sheen (dark white
-/// .10 → .045 → .02, tint .18 → .08 → .04; light white
-/// .30 → .16 → .09, tint .26 → .15 → .09), specular rim (dark
-/// white .22, light primary .26), radius 22/16/30, shadow black
-/// .35 (light .16) blur 28 offset (0,14) OUTSIDE the clip,
-/// dialog/sheet backdrop sigma 20 + barrier black .32.
+/// Glass tokens, pinned. v27.41 item 8 structure, retuned in
+/// v27.42 to Mohamed's Liquid Glass Kit reference: near-clear
+/// fill (dark white .08 → .04 → .015, tint .14 → .06 → .03;
+/// light white .18 → .10 → .05, tint .16 → .09 → .05), brighter
+/// emphasis fill for floating/blurred surfaces (light
+/// .46 → .34 → .24, dark tint .30 → .20 → .14), gradient
+/// specular rim (brightest at top), radius 22/16/30, shadow
+/// black .32 dark / .10 light OUTSIDE the clip, dialog/sheet
+/// backdrop sigma 20 + barrier black .20.
 void main() {
   Future<void> pump(
     WidgetTester tester,
@@ -52,7 +53,7 @@ void main() {
       expect(GlassTokens.radiusL, 22);
       expect(GlassTokens.radiusM, 16);
       expect(GlassTokens.radiusDialog, 30);
-      expect(GlassTokens.dialogBarrier, const Color(0x52000000));
+      expect(GlassTokens.dialogBarrier, const Color(0x33000000));
     });
 
     testWidgets('dark fill/border/shadow, vertical gradient',
@@ -62,16 +63,27 @@ void main() {
       final gradient = fill.gradient! as LinearGradient;
       expect(gradient.begin, Alignment.topCenter);
       expect(gradient.end, Alignment.bottomCenter);
-      expect(gradient.colors, [
-        Colors.white.withValues(alpha: 0.10),
-        Colors.white.withValues(alpha: 0.045),
-        Colors.white.withValues(alpha: 0.02),
+      expect(gradient.colors, const [
+        Color(0xE6222938),
+        Color(0xE01B212E),
+        Color(0xDC151A25),
       ]);
       expect(gradient.stops, GlassTokens.fillStops);
+      // v27.42: no flat border — the rim is a gradient CustomPaint
+      // overlay, brightest at the top edge.
+      expect(fill.border, isNull);
       expect(
-        (fill.border! as Border).top.color,
-        Colors.white.withValues(alpha: 0.22),
+        find.descendant(
+          of: find.byType(Glass),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
       );
+      expect(GlassTokens.rimColors(true), [
+        Colors.white.withValues(alpha: 0.26),
+        Colors.white.withValues(alpha: 0.10),
+        Colors.black.withValues(alpha: 0.32),
+      ]);
       // Shadow is OUTSIDE the ClipRRect (DecoratedBox ancestor),
       // never inside the clipped fill (corner wedges).
       expect(fill.boxShadow, isNull);
@@ -83,22 +95,23 @@ void main() {
             )
             .first,
       );
-      final shadow =
-          (outer.decoration as BoxDecoration).boxShadow!.single;
-      expect(shadow.color, Colors.black.withValues(alpha: 0.35));
-      expect(shadow.blurRadius, 28);
-      expect(shadow.offset, const Offset(0, 14));
+      final shadows = (outer.decoration as BoxDecoration).boxShadow!;
+      expect(shadows, hasLength(2));
+      expect(shadows.first.color, Colors.black.withValues(alpha: 0.48));
+      expect(shadows.first.blurRadius, 24);
+      expect(shadows.first.offset, const Offset(0, 12));
       // Default radius 22, and no blur for a non-floating surface.
       final clip = tester.widget<ClipRRect>(find.byType(ClipRRect));
       expect(clip.borderRadius, BorderRadius.circular(22));
       expect(find.byType(BackdropFilter), findsNothing);
-      // No RepaintBoundary wrapping the glass surface/blur.
+      // v27.43: exactly one RepaintBoundary, caching the rim
+      // painter only — never wrapping the glass surface/blur.
       expect(
         find.descendant(
           of: find.byType(Glass),
           matching: find.byType(RepaintBoundary),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
@@ -110,15 +123,17 @@ void main() {
       );
       final fill = glassFill(tester);
       final gradient = fill.gradient! as LinearGradient;
-      expect(gradient.colors, [
-        Colors.white.withValues(alpha: 0.30),
-        Colors.white.withValues(alpha: 0.16),
-        Colors.white.withValues(alpha: 0.09),
+      expect(gradient.colors, const [
+        Color(0xFCFFFFFF),
+        Color(0xF8F7FAFF),
+        Color(0xF5E9F0FB),
       ]);
-      expect(
-        (fill.border! as Border).top.color,
-        LiquidPalette.primaryBlue.withValues(alpha: 0.26),
-      );
+      expect(fill.border, isNull);
+      expect(GlassTokens.rimColors(false), [
+        Colors.white.withValues(alpha: 0.98),
+        const Color(0xFFE2ECFA).withValues(alpha: 0.85),
+        const Color(0xFFADC1E4).withValues(alpha: 0.52),
+      ]);
       final outer = tester.widget<DecoratedBox>(
         find
             .ancestor(
@@ -127,11 +142,12 @@ void main() {
             )
             .first,
       );
-      final shadow =
-          (outer.decoration as BoxDecoration).boxShadow!.single;
-      expect(shadow.color, Colors.black.withValues(alpha: 0.16));
-      expect(shadow.blurRadius, 28);
-      expect(shadow.offset, const Offset(0, 14));
+      final shadows = (outer.decoration as BoxDecoration).boxShadow!;
+      expect(shadows, hasLength(3));
+      expect(shadows.first.color,
+          const Color(0xFF6780B2).withValues(alpha: 0.28));
+      expect(shadows.first.blurRadius, 22);
+      expect(shadows.first.offset, const Offset(0, 11));
     });
 
     testWidgets('blur: true uses sigma 28 BackdropFilter',
@@ -148,7 +164,8 @@ void main() {
       );
     });
 
-    testWidgets('dark tint fill is .18 → .08 → .04', (tester) async {
+    testWidgets('dark tinted floating fill is emphasis '
+        '.44 → .32 → .24', (tester) async {
       await pump(
         tester,
         const Glass(
@@ -158,10 +175,11 @@ void main() {
         ),
       );
       final gradient = glassFill(tester).gradient! as LinearGradient;
+      // blur: true = floating surface = emphasis fill (v27.42).
       expect(gradient.colors, [
-        GlassTokens.dialogTint.withValues(alpha: 0.18),
-        GlassTokens.dialogTint.withValues(alpha: 0.08),
-        GlassTokens.dialogTint.withValues(alpha: 0.04),
+        GlassTokens.dialogTint.withValues(alpha: 0.44),
+        GlassTokens.dialogTint.withValues(alpha: 0.32),
+        GlassTokens.dialogTint.withValues(alpha: 0.24),
       ]);
     });
 
@@ -192,7 +210,7 @@ void main() {
   });
 
   group('showGlassDialog two-layer treatment', () {
-    testWidgets('backdrop sigma 20 + body sigma 28, barrier .32, '
+    testWidgets('backdrop sigma 20 + body sigma 28, barrier .20, '
         'result and dismissal preserved', (tester) async {
       bool? result;
       var completed = false;
@@ -229,7 +247,7 @@ void main() {
       expect(filters, contains(ImageFilter.blur(sigmaX: 28, sigmaY: 28)));
       expect(filters.length, 2);
 
-      // Barrier color: the modal barrier paints black at .32.
+      // Barrier color: the modal barrier paints black at .20.
       final barrier = tester.widget<ModalBarrier>(
         find.byType(ModalBarrier).last,
       );
@@ -325,7 +343,7 @@ void main() {
   });
 
   group('showGlassBottomSheet Apple presentation', () {
-    testWidgets('backdrop blur sigma 20 + barrier .32, tap dismisses',
+    testWidgets('backdrop blur sigma 20 + barrier .20, tap dismisses',
         (tester) async {
       var completed = false;
       await pump(
@@ -382,7 +400,7 @@ void main() {
         expect(sheet.elevation, 0);
         expect(sheet.modalElevation, 0);
         expect(sheet.surfaceTintColor, Colors.transparent);
-        expect(sheet.modalBarrierColor, const Color(0x52000000));
+        expect(sheet.modalBarrierColor, const Color(0x33000000));
       });
     }
   });

@@ -8,17 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 /// v27.21 performance regression tests:
-/// (a) v27.41: glass blur has NO RepaintBoundary around it
-///     (PlayHub v1.3.2 structure; the v27.21 caching law was
-///     reversed — it caused triangle artifacts),
+/// (a) v27.43: exactly one RepaintBoundary caches the rim
+///     painter only; blur itself is never wrapped (v27.41 law),
 /// (b) displayed polylines are downsampled to <=500 points keeping
 ///     first/last (stored lists are never touched — the function
 ///     takes a list and returns a new one),
 /// (c) the frame-timing collector computes average FPS from
 ///     synthetic timings and tracks the worst frame.
 void main() {
-  group('No RepaintBoundary around glass blur (v27.41)', () {
-    testWidgets('GlassCard blur has no RepaintBoundary wrapper',
+  group('Rim-only RepaintBoundary, blur unwrapped (v27.43)', () {
+    testWidgets('GlassCard has rim-only RepaintBoundary',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -32,20 +31,19 @@ void main() {
       );
       await tester.pump();
       expect(find.text('hello'), findsOneWidget);
-      // GlassCard is a scrolling-list surface: by design it uses
-      // the translucent fill without BackdropFilter (blur is only
-      // for floating surfaces). This test pins the absence of a
-      // RepaintBoundary wrapper, not the presence of blur.
+      // GlassCard is a scrolling-list surface: translucent fill
+      // without BackdropFilter. v27.43 caches the rim painter in
+      // exactly one RepaintBoundary; blur stays unwrapped.
       expect(
         find.descendant(
           of: find.byType(GlassCard),
           matching: find.byType(RepaintBoundary),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
-    testWidgets('GlassNavBar blur has no RepaintBoundary wrapper',
+    testWidgets('GlassNavBar has rim-only RepaintBoundary',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -71,7 +69,7 @@ void main() {
           of: find.byType(GlassNavBar),
           matching: find.byType(RepaintBoundary),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
   });

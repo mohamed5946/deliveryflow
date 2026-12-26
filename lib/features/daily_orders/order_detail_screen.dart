@@ -1375,8 +1375,14 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     const SizedBox(height: 12),
                     _cancelOrderButton(context),
                   ],
+                  // v27.42: + nav clearance — this screen is pushed
+                  // over the shell, so the floating pill covered
+                  // Cancel order and the list could not scroll it
+                  // clear (Mohamed's screenshot).
                   SizedBox(
-                      height: 24 + (hasHero ? (overlap - gap) : 0)),
+                      height: 24 +
+                          (hasHero ? (overlap - gap) : 0) +
+                          GlassTokens.navClearanceOf(context)),
                 ],
               ),
             ),

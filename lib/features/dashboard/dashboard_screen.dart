@@ -17,6 +17,7 @@ import '../../core/date_time/week_calendar.dart';
 import '../../core/deep_link/geo_share_service.dart';
 import '../../core/providers.dart';
 import '../../core/tracking/delivery_tracking_service.dart';
+import '../../theme/blanket_refresh.dart';
 import '../../theme/design_system.dart';
 import '../../theme/page_transitions.dart';
 import '../../theme/pressable.dart';
@@ -132,9 +133,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      // v27.43: blanket pull-to-refresh (Mohamed's mockup) —
+      // «يسطا متشدش البطانية» and rotating phrases/movements.
+      body: BlanketRefresh(
         onRefresh: () async => bumpDataVersion(ref),
-        color: LiquidPalette.primaryBlue,
         child: reportAsync.when(
           loading: () => const GlassLoading(),
           error: (e, _) => Center(child: Text('$e')),
@@ -232,8 +234,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 SmoothPageRoute(
                                     builder: (_) => DayOrdersScreen(
                                           dateKey: selectedKey,
-                                          filter:
-                                              DayOrdersFilter.completed,
+                                          filter: DayOrdersFilter.completed,
                                         )),
                               ),
                               child: Padding(
@@ -242,11 +243,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                 child: Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.all(8),
+                                      padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: LiquidPalette.primaryBlue
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+                                        ),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.9),
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: LiquidPalette.primaryBlue
+                                                .withValues(alpha: 0.22),
+                                            blurRadius: 10,
+                                            spreadRadius: -3,
+                                            offset: const Offset(0, 5),
+                                          ),
+                                        ],
                                       ),
                                       child: const Icon(
                                           Icons.inventory_2_rounded,
@@ -359,8 +375,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     ),
                     const SizedBox(height: 12),
                     // Week progress ring — always visible like the mockup.
-                    _weekProgressCard(context, l10n, report,
-                        settings.weeklyOrderGoal),
+                    _weekProgressCard(
+                        context, l10n, report, settings.weeklyOrderGoal),
                     const SizedBox(height: 12),
                     // v27.4: this week's earnings so far — the number he
                     // actually checks daily, no trip to the report needed.
@@ -540,6 +556,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   Widget _headerIconButton(
       BuildContext context, IconData icon, VoidCallback onTap) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Pressable(
       onTap: onTap,
       child: Container(
@@ -547,17 +564,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.white.withValues(alpha: 0.7),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.6),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? const [Color(0xFF262F40), Color(0xFF1A202D)]
+                : const [Color(0xFFFFFFFF), Color(0xFFF6FAFF), Color(0xFFE9F0FB)],
           ),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : Colors.white.withValues(alpha: 0.96),
+            width: 1.2,
+          ),
+          boxShadow: GlassTokens.shadow(isDark),
         ),
         child: Icon(
           icon,
           color: LiquidPalette.primaryBlue,
-          size: 22,
+          size: 21,
         ),
       ),
     );
@@ -879,53 +904,54 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           child: Material(
             type: MaterialType.transparency,
             child: GlassCard(
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.local_shipping_rounded,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.activeOrderBanner,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.activeOrderBannerTap,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: text.bodySmall?.color?.withValues(alpha: 0.65),
-                      ),
+                    child: Icon(
+                      Icons.local_shipping_rounded,
+                      color: scheme.primary,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.activeOrderBanner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.activeOrderBannerTap,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color:
+                                text.bodySmall?.color?.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_left_rounded,
+                    color: scheme.onSurface.withValues(alpha: 0.5),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.chevron_left_rounded,
-                color: scheme.onSurface.withValues(alpha: 0.5),
-              ),
-            ],
+            ),
           ),
-        ),
-        ),
         ),
       ),
     );

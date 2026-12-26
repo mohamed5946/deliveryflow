@@ -243,7 +243,9 @@ class _WeekDetailSheet extends ConsumerWidget {
           final start = WeekCalendar.parseDateKey(r.weekStartKey);
           final end = WeekCalendar.parseDateKey(r.weekEndKey);
           return ListView(
-            padding: GlassTokens.screenPadding,
+            // v27.42: pushed over the shell — clear the nav pill.
+            padding: EdgeInsets.fromLTRB(16, 16, 16,
+                16 + GlassTokens.navClearanceOf(context)),
             children: [
               Text(
                 '${DateFormat.yMMMd(loc).format(start)} – ${DateFormat.yMMMd(loc).format(end)}',
