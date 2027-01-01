@@ -50,6 +50,10 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.1
 
 flutter:
+  # Elite-perf: prod is the default flavor so plain `flutter run` /
+  # `flutter build apk` keep working exactly as before; the trial
+  # build opts in explicitly with --flavor eliteTrial.
+  default-flavor: prod
   uses-material-design: true
   generate: true
   assets:

@@ -39,7 +39,7 @@ import 'package:shimmer/shimmer.dart';
 import '../../core/cloud/cloud_backend.dart';
 import '../../core/cloud/cloud_providers.dart';
 import '../../core/cloud/cloud_types.dart';
-import '../../core/date_time/week_calendar.dart';
+import '../../core/perf/load_coalescer.dart';
 import '../../theme/design_system.dart';
 import '../../theme/staggered_entrance.dart';
 import 'block_user_flow.dart';
@@ -119,8 +119,10 @@ class _ManagementScreenState extends ConsumerState<ManagementScreen> {
                 onToday: () => setState(() => _day = DateTime.now()),
               ),
               const SizedBox(height: 12),
+              // No per-day key: the body state (and its
+              // DebouncedLoader) must survive day changes so rapid
+              // prev/next taps coalesce into one backend load.
               _DashboardBody(
-                key: ValueKey(_dateKey),
                 dateKey: _dateKey,
                 day: _day,
                 query: _query,
@@ -180,34 +182,6 @@ class _DaySelector extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashboardData {
-  const _DashboardData({
-    required this.users,
-    required this.daySummaries,
-    required this.weekSummaries,
-    required this.weekKeys,
-    required this.adjustmentsByUid,
-    required this.blocked,
-  });
-
-  /// Visible team only — blocked (blacklisted) drivers are filtered
-  /// out in [_DashboardBody._load], so KPIs, alerts, the week chart
-  /// and the driver list never count them.
-  final List<CloudAccount> users;
-  final List<CloudDaySummary> daySummaries;
-  final Map<String, List<CloudDaySummary>> weekSummaries;
-  final List<String> weekKeys;
-
-  /// All adjustments per driver (manager read). Week totals add the
-  /// signed adjustments for the displayed week so dashboard totals
-  /// stay consistent with the weekly salary rule.
-  final Map<String, List<CloudAdjustment>> adjustmentsByUid;
-
-  /// Blocked drivers (v27.35 blacklist): shown only in the Blacklist
-  /// section, never in the team list, KPIs, alerts, chart or payouts.
-  final List<CloudAccount> blocked;
 }
 
 /// v27.35 shimmer skeleton for the Management dashboard's loading
@@ -356,7 +330,6 @@ class _ManagementSkeleton extends StatelessWidget {
 
 class _DashboardBody extends ConsumerStatefulWidget {
   const _DashboardBody({
-    super.key,
     required this.dateKey,
     required this.day,
     required this.query,
@@ -377,19 +350,52 @@ class _DashboardBody extends ConsumerStatefulWidget {
 }
 
 class _DashboardBodyState extends ConsumerState<_DashboardBody> {
-  late Future<_DashboardData> _future;
+  late Future<ManagementDashboardData> _future;
   late DateTime _futureDay;
   late int _futureRefresh;
+
+  /// Elite-perf: coalesces reload bursts. Rapid prev/next day taps
+  /// or repeated refresh bumps collapse into ONE backend load for
+  /// the latest day (300 ms after the last tap); a load superseded
+  /// mid-flight stops launching new per-driver calls. The first
+  /// load is immediate so opening the screen never waits out a
+  /// debounce window.
+  final DebouncedLoader<ManagementDashboardData> _loader =
+      DebouncedLoader<ManagementDashboardData>();
+
+  Future<ManagementDashboardData> _scheduleLoad(
+    CloudBackend backend,
+    DateTime day,
+    int refresh, {
+    bool immediate = false,
+  }) {
+    return _loader.schedule(
+      '${managementDateKey(day)}|$refresh',
+      (isCurrent) =>
+          loadManagementDashboard(backend, day, isCurrent: isCurrent),
+      immediate: immediate,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _futureDay = widget.day;
     _futureRefresh = ref.read(managementRefreshProvider);
-    _future = _load(ref.read(cloudBackendProvider), widget.day);
+    _future = _scheduleLoad(
+      ref.read(cloudBackendProvider),
+      widget.day,
+      _futureRefresh,
+      immediate: true,
+    );
   }
 
   @override
+  void dispose() {
+    _loader.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final backend = ref.watch(cloudBackendProvider);
@@ -401,18 +407,29 @@ class _DashboardBodyState extends ConsumerState<_DashboardBody> {
     // team data is filtered client-side — refetching on every
     // keystroke would flash the loading state and drop the search
     // field's focus. Only a day change or an explicit refresh
-    // (block/unblock) starts a new load.
+    // (block/unblock) schedules a new load, and the DebouncedLoader
+    // coalesces bursts of those into a single backend load.
     if (refresh != _futureRefresh || widget.day != _futureDay) {
+      // Day taps burst (prev/next spam) -> debounced/coalesced.
+      // A refresh bump is the result of an explicit block/unblock
+      // the manager just confirmed -> load immediately so the team
+      // list reflects his action without a debounce delay.
+      final explicitRefresh = refresh != _futureRefresh;
       _futureRefresh = refresh;
       _futureDay = widget.day;
-      _future = _load(backend, widget.day);
+      _future = _scheduleLoad(
+        backend,
+        widget.day,
+        refresh,
+        immediate: explicitRefresh,
+      );
     }
     final dateKey = widget.dateKey;
     final query = widget.query;
     final sort = widget.sort;
     final onQueryChanged = widget.onQueryChanged;
     final onSortChanged = widget.onSortChanged;
-    return FutureBuilder<_DashboardData>(
+    return FutureBuilder<ManagementDashboardData>(
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -601,44 +618,6 @@ class _DashboardBodyState extends ConsumerState<_DashboardBody> {
     );
   }
 
-  Future<_DashboardData> _load(CloudBackend backend, DateTime day) async {
-    final allUsers = await backend.listUsers();
-    // v27.35 blacklist: blocked drivers are out of the team — their
-    // rows, KPIs, alerts, week-chart contributions and payout rows
-    // must all exclude them. Their data is KEPT (summaries still
-    // exist server-side), so the week summaries and adjustments are
-    // filtered to visible uids too, not just the user list.
-    final users = allUsers.where((u) => !u.blocked).toList();
-    final blocked = allUsers.where((u) => u.blocked).toList();
-    final visibleUids = users.map((u) => u.uid).toSet();
-    final summaries = <CloudDaySummary>[];
-    for (final user in users) {
-      final s = await backend.fetchDaySummary(user.uid, widget.dateKey);
-      if (s != null) summaries.add(s);
-    }
-    final weekDays = WeekCalendar.weekDays(day);
-    final weekKeys = [for (final d in weekDays) managementDateKey(d)];
-    final rawWeek = await backend.listSummariesForDays(weekKeys);
-    final week = rawWeek.map(
-      (key, list) => MapEntry(
-        key,
-        list.where((s) => visibleUids.contains(s.uid)).toList(),
-      ),
-    );
-    final adjustmentsByUid = <String, List<CloudAdjustment>>{};
-    for (final user in users) {
-      adjustmentsByUid[user.uid] =
-          await backend.listAdjustments(user.uid);
-    }
-    return _DashboardData(
-      users: users,
-      daySummaries: summaries,
-      weekSummaries: week,
-      weekKeys: weekKeys,
-      adjustmentsByUid: adjustmentsByUid,
-      blocked: blocked,
-    );
-  }
 }
 
 class _FreshnessNote extends StatelessWidget {

@@ -81,7 +81,15 @@ jobs:
           TZ: Africa/Cairo
 
       - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --flavor prod --target-platform android-arm64
+
+      # Flavor builds name the output app-prod-release.apk; the
+      # published asset MUST stay app-release.apk — the in-app
+      # updater's stable URL points at that exact name.
+      - name: Normalize APK name for the updater
+        run: |
+          cp build/app/outputs/flutter-apk/app-prod-release.apk \
+             build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

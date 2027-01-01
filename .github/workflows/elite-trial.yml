@@ -1,0 +1,122 @@
+name: Elite Trial (side branch, no release)
+
+# Quality gates + trial build for the elite-perf side branch ONLY.
+# Hard boundaries:
+# - Triggers only on elite-perf pushes / manual dispatch. The
+#   production workflow (build-apk.yml, main branch) is untouched
+#   by this file and remains the only path to a public release.
+# - permissions: contents: read — this workflow CANNOT publish a
+#   release, push, or modify the repo.
+# - No signing secrets are referenced: the trial APK is a PROFILE
+#   build of the eliteTrial flavor (own applicationId
+#   com.valor.deliveryflow.elitetrial, launcher label
+#   "DeliveryFlow ELITE TRIAL", arm64-v8a only), uploaded as a
+#   short-lived workflow artifact for Mohamed's own trial only.
+# - Release signing is fail-closed in build.gradle.kts, so even a
+#   manual release attempt here would fail without the real key.
+
+on:
+  push:
+    branches: [elite-perf]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elite-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  elite-trial:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          # Full history so the format gate can diff vs origin/main.
+          fetch-depth: 0
+
+      - name: Restore binary files (stored as base64 text)
+        run: |
+          for f in \
+            android/gradle/wrapper/gradle-wrapper.jar \
+            android/app/src/main/res/mipmap-hdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-mdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-xhdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ; do
+            base64 -d "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+          done
+          file android/gradle/wrapper/gradle-wrapper.jar
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.47.7 (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      # Format gate: changed Dart files only (legacy tree is not
+      # format-clean; new/touched code must be).
+      - name: Format check (changed files)
+        run: bash tool/check_format_changed.sh
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      # Same dual-timezone gate as production: date/time logic has
+      # bitten this app before, one timezone is not enough.
+      - name: Run tests (UTC)
+        run: flutter test
+        env:
+          TZ: UTC
+
+      - name: Run tests (Africa/Cairo)
+        run: flutter test
+        env:
+          TZ: Africa/Cairo
+
+      # Trial build: profile mode (AOT, near-release performance,
+      # debug signing — no keystore involved), eliteTrial flavor
+      # (labelled, installs beside production), arm64-v8a only.
+      - name: Build elite trial APK (profile, arm64-v8a only)
+        run: >-
+          flutter build apk --profile --flavor eliteTrial
+          --target-platform android-arm64
+          --dart-define=ELITE_TRIAL=true
+
+      - name: APK size + ABI gate
+        run: |
+          apk=$(ls build/app/outputs/flutter-apk/*eliteTrial*profile*.apk \
+                 build/app/outputs/flutter-apk/*elitetrial*profile*.apk \
+                 2>/dev/null | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "Trial APK not found; outputs were:" >&2
+            ls -la build/app/outputs/flutter-apk/ >&2
+            exit 1
+          fi
+          bash tool/check_apk_size.sh "$apk"
+          cp "$apk" deliveryflow-elite-trial-arm64.apk
+
+      # Artifact ONLY — never a GitHub Release, never the updater
+      # manifest. Short retention; Mohamed downloads it for trial.
+      - name: Upload trial APK artifact (no release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: deliveryflow-elite-trial-arm64
+          path: deliveryflow-elite-trial-arm64.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -13,8 +13,13 @@
 //   state, so the dashboard never invents one: alerts cover only
 //   zero orders and not-synced drivers.
 
+import 'dart:async';
+
 import '../../core/cloud/adjustment_logic.dart';
+import '../../core/cloud/cloud_backend.dart';
 import '../../core/cloud/cloud_types.dart';
+import '../../core/date_time/week_calendar.dart';
+import '../../core/perf/load_coalescer.dart';
 
 /// yyyy-MM-dd for a calendar date (same format as [CloudDaySummary.dateKey]).
 String managementDateKey(DateTime date) {
@@ -146,7 +151,10 @@ DashboardAlerts findAlerts(List<DriverDayRow> rows) {
       for (final row in rows)
         if (row.synced && row.orders == 0) row,
     ],
-    notSynced: [for (final row in rows) if (!row.synced) row],
+    notSynced: [
+      for (final row in rows)
+        if (!row.synced) row
+    ],
   );
 }
 
@@ -222,6 +230,7 @@ Map<String, DriverWeekTotals> applyAdjustmentsToWeekTotals(
   }
   return out;
 }
+
 int? lastSyncMillis(List<DriverDayRow> rows) {
   var latest = 0;
   for (final row in rows) {
@@ -297,5 +306,118 @@ DriverPayoutWeek payoutWeek({
     dayBonus: dayBonus,
     bonus: bonus,
     deduction: deduction,
+  );
+}
+
+/// Everything one dashboard load fetches, already filtered to the
+/// visible team (blocked drivers live only in [blocked]).
+class ManagementDashboardData {
+  const ManagementDashboardData({
+    required this.users,
+    required this.daySummaries,
+    required this.weekSummaries,
+    required this.weekKeys,
+    required this.adjustmentsByUid,
+    required this.blocked,
+  });
+
+  /// Visible team only — blocked (blacklisted) drivers are filtered
+  /// out in [loadManagementDashboard], so KPIs, alerts, the week
+  /// chart and the driver list never count them.
+  final List<CloudAccount> users;
+  final List<CloudDaySummary> daySummaries;
+  final Map<String, List<CloudDaySummary>> weekSummaries;
+  final List<String> weekKeys;
+
+  /// All adjustments per driver (manager read). Week totals add the
+  /// signed adjustments for the displayed week so dashboard totals
+  /// stay consistent with the weekly salary rule.
+  final Map<String, List<CloudAdjustment>> adjustmentsByUid;
+
+  /// Blocked drivers (v27.35 blacklist): shown only in the Blacklist
+  /// section, never in the team list, KPIs, alerts, chart or payouts.
+  final List<CloudAccount> blocked;
+}
+
+/// Elite-perf: parallel dashboard load.
+///
+/// Before: listUsers, then each driver's day summary one by one,
+/// then the week, then each driver's adjustments one by one —
+/// 2N+2 SEQUENTIAL backend round trips for N drivers, so the
+/// skeleton time grew linearly with team size.
+/// Now: listUsers (needed to know the team), then the day
+/// summaries, the week summaries and the adjustments run
+/// CONCURRENTLY, each per-driver fan-out capped at [concurrency]
+/// in-flight calls. Same reads, same filtering, same result —
+/// only the waiting changes.
+///
+/// [isCurrent] is the cooperative-cancellation hook from
+/// DebouncedLoader: when a newer day/refresh supersedes this load,
+/// it turns false and no NEW per-driver calls are launched
+/// (in-flight Firestore calls cannot be aborted; their results are
+/// discarded with the stale load).
+Future<ManagementDashboardData> loadManagementDashboard(
+  CloudBackend backend,
+  DateTime day, {
+  bool Function()? isCurrent,
+  int concurrency = 8,
+}) async {
+  bool current() => isCurrent?.call() ?? true;
+
+  final allUsers = await backend.listUsers();
+  if (!current()) throw const StaleLoadException();
+  // v27.35 blacklist: blocked drivers are out of the team — their
+  // rows, KPIs, alerts, week-chart contributions and payout rows
+  // must all exclude them. Their data is KEPT (summaries still
+  // exist server-side), so the week summaries and adjustments are
+  // filtered to visible uids too, not just the user list.
+  final users = allUsers.where((u) => !u.blocked).toList();
+  final blocked = allUsers.where((u) => u.blocked).toList();
+  final visibleUids = users.map((u) => u.uid).toSet();
+  final dateKey = managementDateKey(day);
+  final weekKeys = [
+    for (final d in WeekCalendar.weekDays(day)) managementDateKey(d),
+  ];
+
+  // Future.wait (not record .wait): it waits for all three, then
+  // throws the FIRST real error unwrapped — the UI error card and
+  // the stale-load check see the actual backend error.
+  final loaded = await Future.wait<Object?>([
+    mapBounded<CloudAccount, CloudDaySummary?>(
+      users,
+      concurrency,
+      (user) => backend.fetchDaySummary(user.uid, dateKey),
+      shouldContinue: current,
+    ),
+    backend.listSummariesForDays(weekKeys),
+    mapBounded<CloudAccount, List<CloudAdjustment>>(
+      users,
+      concurrency,
+      (user) => backend.listAdjustments(user.uid),
+      shouldContinue: current,
+    ),
+  ]);
+  final dayResults = loaded[0] as List<CloudDaySummary?>;
+  final rawWeek = loaded[1] as Map<String, List<CloudDaySummary>>;
+  final adjustmentResults = loaded[2] as List<List<CloudAdjustment>>;
+
+  if (!current()) throw const StaleLoadException();
+  return ManagementDashboardData(
+    users: users,
+    daySummaries: [
+      for (final s in dayResults)
+        if (s != null) s
+    ],
+    weekSummaries: rawWeek.map(
+      (key, list) => MapEntry(
+        key,
+        list.where((s) => visibleUids.contains(s.uid)).toList(),
+      ),
+    ),
+    weekKeys: weekKeys,
+    adjustmentsByUid: {
+      for (var i = 0; i < users.length; i++) users[i].uid: adjustmentResults[i],
+    },
+    blocked: blocked,
   );
 }
