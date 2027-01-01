@@ -56,14 +56,30 @@ class EliteTrialSplashVisual extends StatelessWidget {
                   child: SizedBox(
                     width: 132,
                     height: 132,
-                    child: CustomPaint(
-                      key: const ValueKey('eliteTrialDfMark'),
-                      painter: _DfLogoPainter(
-                        drawD: drawD,
-                        drawF: drawF,
-                        fillD: fillD,
-                        fillF: fillF,
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CustomPaint(
+                          key: const ValueKey('eliteTrialDfMark'),
+                          painter: _DfLogoPainter(
+                            drawD: drawD,
+                            drawF: drawF,
+                            fillD: fillD,
+                            fillF: fillF,
+                          ),
+                        ),
+                        Opacity(
+                          opacity: _seg(0.72, 0.96, Curves.easeOutCubic),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: Image.asset(
+                              'assets/branding/deliveryflow_logo.png',
+                              key: const ValueKey('eliteTrialNewLogo'),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

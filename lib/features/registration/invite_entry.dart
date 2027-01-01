@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../theme/design_system.dart';
 
 import 'invite_api.dart';
 
@@ -21,14 +24,24 @@ enum _Phase { entering, verifying, success }
 /// States: entering / loading / success / wrong (shake + clear +
 /// attempts left) / expired / used / lockout (countdown, input
 /// disabled) / unavailable (network — code not judged).
+typedef InviteSupportLauncher = Future<bool> Function(Uri uri);
+
 class InviteEntry extends StatefulWidget {
   const InviteEntry({
     super.key,
     required this.verify,
     required this.onVerified,
+    this.supportLauncher,
   });
 
   final InviteVerifier verify;
+
+  /// Injectable for tests; defaults to opening WhatsApp externally.
+  final InviteSupportLauncher? supportLauncher;
+
+  static final Uri supportWhatsAppUri = Uri.parse(
+    'https://wa.me/201557887719?text=${Uri.encodeComponent('أهلًا، محتاج كود دعوة لتفعيل حسابي في DeliveryFlow.')}',
+  );
 
   /// Called once, after the success state has been shown briefly.
   final VoidCallback onVerified;
@@ -175,14 +188,47 @@ class _InviteEntryState extends State<InviteEntry>
     _setDigits(clean);
   }
 
-  void _showInfo(String title, String message) {
+  void _showInfo(
+    String title,
+    String message, {
+    bool showSupportButton = false,
+  }) {
     showDialog<void>(
       context: context,
+      barrierColor: GlassTokens.dialogBarrier,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
-        child: AlertDialog(
+        child: GlassAlertDialog(
           title: Text(title),
-          content: Text(message),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(message),
+              if (showSupportButton) ...[
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  key: const ValueKey('inviteSupportWhatsAppButton'),
+                  onPressed: () => _openSupportWhatsApp(ctx),
+                  icon: const Icon(Icons.chat_rounded),
+                  label: const Text('تواصل مع الدعم على واتساب'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF128C4B),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -194,12 +240,50 @@ class _InviteEntryState extends State<InviteEntry>
     );
   }
 
+  Future<void> _openSupportWhatsApp(BuildContext dialogContext) async {
+    var opened = false;
+    try {
+      opened = await (widget.supportLauncher?.call(
+            InviteEntry.supportWhatsAppUri,
+          ) ??
+          launchUrl(
+            InviteEntry.supportWhatsAppUri,
+            mode: LaunchMode.externalApplication,
+          ));
+    } catch (_) {
+      opened = false;
+    }
+    if (opened || !mounted) return;
+    await Clipboard.setData(
+      ClipboardData(text: InviteEntry.supportWhatsAppUri.toString()),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'مقدرناش نفتح واتساب، فنسخنا رابط الدعم. الصقه في المتصفح أو كلّم الدعم على 01557887719.',
+          textDirection: TextDirection.rtl,
+        ),
+      ),
+    );
+  }
+
   void _requestNewCode() {
     _showInfo(
       'طلب كود جديد',
       'الكود بيطلع من المشرف أو إدارة الفريق، وصلاحيته 5 دقائق من '
-          'إصداره. كلّم المشرف واطلب كود دعوة جديد، وادخله على طول '
+          'إصداره. اطلب كود دعوة جديد من الدعم، وادخله على طول '
           'قبل ما تنتهي صلاحيته.',
+      showSupportButton: true,
+    );
+  }
+
+  void _showNoCodeHelp() {
+    _showInfo(
+      'معنديش كود — أعمل إيه؟',
+      'الكود بييجي من المشرف أو إدارة الفريق. دوس زرار الدعم '
+          'واطلب كود دعوة، وادخله قبل ما تعدي 5 دقائق على إصداره.',
+      showSupportButton: true,
     );
   }
 
@@ -289,17 +373,19 @@ class _InviteEntryState extends State<InviteEntry>
         ),
         child: Stack(
           children: [
-            const Positioned(
-              top: 70,
-              left: -30,
-              child: Text(
-                'DF',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  fontSize: 190,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                  color: Color(0x17FFFFFF),
+            Positioned(
+              top: 54,
+              left: -54,
+              child: Opacity(
+                opacity: 0.13,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(48),
+                  child: Image.asset(
+                    'assets/branding/deliveryflow_logo.png',
+                    width: 230,
+                    height: 230,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             ),
@@ -343,22 +429,14 @@ class _InviteEntryState extends State<InviteEntry>
       children: [
         Row(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                'DF',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  color: _deep,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/branding/deliveryflow_logo.png',
+                key: const ValueKey('inviteNewLogo'),
+                width: 46,
+                height: 46,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 10),
@@ -482,12 +560,15 @@ class _InviteEntryState extends State<InviteEntry>
                   size: 19,
                 ),
                 SizedBox(width: 8),
-                Text(
-                  'الكود صالح لمدة 5 دقائق من إصداره',
-                  style: TextStyle(
-                    color: Color(0xFF8A6400),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    'الكود صالح لمدة 5 دقائق من إصداره',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF8A6400),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -540,14 +621,7 @@ class _InviteEntryState extends State<InviteEntry>
             child: const Text('طلب كود جديد'),
           ),
           TextButton(
-            onPressed: _busy
-                ? null
-                : () => _showInfo(
-                      'معنديش كود — أعمل إيه؟',
-                      'الكود بييجي من المشرف أو إدارة الفريق. كلّم '
-                          'المشرف واطلب كود دعوة، وادخله قبل ما تعدي '
-                          '5 دقائق على إصداره.',
-                    ),
+            onPressed: _busy ? null : _showNoCodeHelp,
             child: const Text('معنديش كود — أعمل إيه؟'),
           ),
           const SizedBox(height: 4),
@@ -652,7 +726,14 @@ class _InviteEntryState extends State<InviteEntry>
         showCursor: false,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: const InputDecoration(
+          filled: false,
+          isCollapsed: true,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
           contentPadding: EdgeInsets.zero,
         ),
         onTap: () {

@@ -397,7 +397,7 @@ class AppTheme {
       modalElevation: 0,
       surfaceTintColor: Colors.transparent,
       // Apple sheet barrier: black .32 (mirrors GlassTokens).
-      modalBarrierColor: Color(0x33000000),
+      modalBarrierColor: Color(0x66071426),
       // Clip.none so the Glass body's own shadow is not cut by the
       // sheet Material; Glass clips itself.
       clipBehavior: Clip.none,

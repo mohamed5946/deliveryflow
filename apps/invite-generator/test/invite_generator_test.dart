@@ -151,6 +151,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const ValueKey('currentCode')), findsOneWidget);
       expect(find.text('482916'), findsOneWidget);
+      expect(find.byKey(const ValueKey('inviteGeneratorLogo')), findsOneWidget);
+      expect(find.text('DF'), findsNothing);
       expect(find.text('الكود شغال'), findsOneWidget);
       expect(find.textContaining('متبقي 04:'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
@@ -179,7 +181,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('إصدار كود جديد؟'), findsOneWidget);
       await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byKey(const ValueKey('generatorGlassDialog')),
         matching: find.widgetWithText(FilledButton, 'إصدار كود جديد'),
       ));
       await tester.pump();
@@ -234,6 +236,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(store.value, 'entered-key');
       expect(find.text('482916'), findsOneWidget);
+      expect(find.byKey(const ValueKey('inviteGeneratorLogo')), findsOneWidget);
+      expect(find.text('DF'), findsNothing);
     });
   });
 }

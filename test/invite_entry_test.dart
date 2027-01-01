@@ -134,10 +134,18 @@ void main() {
   });
 
   group('InviteEntry (Design C)', () {
-    Widget wrap({required InviteVerifier verify, VoidCallback? onVerified}) {
+    Widget wrap({
+      required InviteVerifier verify,
+      VoidCallback? onVerified,
+      InviteSupportLauncher? supportLauncher,
+    }) {
       return MaterialApp(
         home: Scaffold(
-          body: InviteEntry(verify: verify, onVerified: onVerified ?? () {}),
+          body: InviteEntry(
+            verify: verify,
+            onVerified: onVerified ?? () {},
+            supportLauncher: supportLauncher,
+          ),
         ),
       );
     }
@@ -153,6 +161,69 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('inviteBox-0')), code);
       await tester.pump();
     }
+
+    testWidgets('boxes have one outer surface and new logo, no DF badge', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          verify: (_) async =>
+              const InviteRedeemResult(InviteRedeemStatus.wrong),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('inviteNewLogo')), findsOneWidget);
+      expect(find.text('DF'), findsNothing);
+      for (var i = 0; i < 6; i++) {
+        final field = tester.widget<TextField>(
+          find.byKey(ValueKey('inviteBox-$i')),
+        );
+        final decoration = field.decoration!;
+        expect(decoration.filled, isFalse);
+        expect(decoration.border, InputBorder.none);
+        expect(decoration.enabledBorder, InputBorder.none);
+        expect(decoration.focusedBorder, InputBorder.none);
+        expect(decoration.disabledBorder, InputBorder.none);
+      }
+    });
+
+    testWidgets('no-code help opens WhatsApp support with prefilled text', (
+      tester,
+    ) async {
+      Uri? launched;
+      await tester.pumpWidget(
+        wrap(
+          verify: (_) async =>
+              const InviteRedeemResult(InviteRedeemStatus.wrong),
+          supportLauncher: (uri) async {
+            launched = uri;
+            return true;
+          },
+        ),
+      );
+      await tester.pump();
+      final help = find.text('معنديش كود — أعمل إيه؟');
+      await tester.ensureVisible(help);
+      await tester.pump();
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('inviteSupportWhatsAppButton')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('inviteSupportWhatsAppButton')),
+      );
+      await tester.pump();
+      expect(launched?.scheme, 'https');
+      expect(launched?.host, 'wa.me');
+      expect(launched?.path, '/201557887719');
+      expect(
+        launched?.queryParameters['text'],
+        contains('كود دعوة'),
+      );
+    });
 
     testWidgets('paste into first box distributes across 6 boxes', (
       tester,

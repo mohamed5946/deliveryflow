@@ -54,12 +54,12 @@ abstract class GlassTokens {
   static const double blurSigma = 28;
 
   /// Full-screen backdrop blur behind a dialog body.
-  static const double dialogBackdropSigma = 20;
+  static const double dialogBackdropSigma = 28;
 
   /// Dialog/sheet barrier: black at .20 — light dim so the
   /// sigma-20 backdrop blur reads and the clear dialog body
   /// stays bright, Apple-style (v27.42, was .32).
-  static const Color dialogBarrier = Color(0x33000000);
+  static const Color dialogBarrier = Color(0x66071426);
 
   /// Navy tint for the dialog body in dark mode (PlayHub).
   static const Color dialogTint = Color(0xFF16283F);
@@ -491,7 +491,11 @@ class GlassButton extends StatelessWidget {
             ? LiquidPalette.brandGradient
             : (isDark
                 ? const [Color(0xFF262F40), Color(0xFF1A202E)]
-                : const [Color(0xFFFFFFFF), Color(0xFFF4F8FF), Color(0xFFE7EFFA)]));
+                : const [
+                    Color(0xFFFFFFFF),
+                    Color(0xFFF4F8FF),
+                    Color(0xFFE7EFFA)
+                  ]));
     final foreground =
         foregroundColor ?? (primary ? Colors.white : scheme.onSurface);
     final narrow = MediaQuery.of(context).size.width < 380;
@@ -1238,7 +1242,11 @@ class ProgressRing extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: isDark
                     ? const [Color(0xFF252D3D), Color(0xFF1A202D)]
-                    : const [Color(0xFFFFFFFF), Color(0xFFF4F8FF), Color(0xFFE8EFFB)],
+                    : const [
+                        Color(0xFFFFFFFF),
+                        Color(0xFFF4F8FF),
+                        Color(0xFFE8EFFB)
+                      ],
               ),
               boxShadow: GlassTokens.shadow(isDark),
             ),
@@ -1393,7 +1401,11 @@ class WeekDayStrip extends StatelessWidget {
                             end: Alignment.bottomCenter,
                             colors: isDark
                                 ? const [Color(0xFF252D3D), Color(0xFF1B212E)]
-                                : const [Color(0xFFFFFFFF), Color(0xFFF5F9FF), Color(0xFFE8EFFB)],
+                                : const [
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFFF5F9FF),
+                                    Color(0xFFE8EFFB)
+                                  ],
                           ),
                     border: Border.all(
                       color: isHighlighted
@@ -1576,7 +1588,7 @@ class GlassDialog extends StatelessWidget {
                 sigmaX: GlassTokens.dialogBackdropSigma,
                 sigmaY: GlassTokens.dialogBackdropSigma,
               ),
-              child: const ColoredBox(color: Colors.transparent),
+              child: const ColoredBox(color: Color(0x38071426)),
             ),
           ),
         ),
@@ -1778,7 +1790,7 @@ Future<T?> showGlassBottomSheet<T>({
                 sigmaX: GlassTokens.dialogBackdropSigma,
                 sigmaY: GlassTokens.dialogBackdropSigma,
               ),
-              child: const ColoredBox(color: Colors.transparent),
+              child: const ColoredBox(color: Color(0x38071426)),
             ),
           ),
         ),

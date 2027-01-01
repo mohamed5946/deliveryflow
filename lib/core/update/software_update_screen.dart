@@ -359,7 +359,7 @@ class _SoftwareUpdateScreenState extends State<SoftwareUpdateScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Image.asset(
-                            'assets/icon/app_icon.png',
+                            'assets/branding/deliveryflow_logo.png',
                             width: 56,
                             height: 56,
                             fit: BoxFit.cover,

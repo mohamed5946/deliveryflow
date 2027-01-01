@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,21 +178,79 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
     if (!_configured || _loading) return;
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: const Color(0x66071426),
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('إصدار كود جديد؟'),
-          content: const Text(
-            'الكود الحالي هيتلغي فورًا، وهيطلع كود جديد صالح 5 دقائق.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء'),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                  child: const ColoredBox(color: Color(0x38071426)),
+                ),
+              ),
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('إصدار كود جديد'),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Material(
+                  key: const ValueKey('generatorGlassDialog'),
+                  color: const Color(0xF7FFFFFF),
+                  elevation: 24,
+                  shadowColor: const Color(0x660F2A63),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    side:
+                        const BorderSide(color: Color(0xBFFFFFFF), width: 1.5),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'إصدار كود جديد؟',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'الكود الحالي هيتلغي فورًا، وهيطلع كود جديد صالح 5 دقائق.',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 15.5,
+                            height: 1.6,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.of(ctx).pop(false),
+                                child: const Text('إلغاء'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: () => Navigator.of(ctx).pop(true),
+                                child: const Text('إصدار كود جديد'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -317,7 +376,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
   Widget _header() {
     return const Row(
       children: [
-        _DfBadge(),
+        _GeneratorLogo(),
         SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,27 +773,19 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
   }
 }
 
-class _DfBadge extends StatelessWidget {
-  const _DfBadge();
+class _GeneratorLogo extends StatelessWidget {
+  const _GeneratorLogo();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Text(
-        'DF',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          color: Color(0xFF1D4ED8),
-          fontSize: 19,
-          fontWeight: FontWeight.w900,
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Image.asset(
+        'assets/invite_generator_logo.png',
+        key: const ValueKey('inviteGeneratorLogo'),
+        width: 46,
+        height: 46,
+        fit: BoxFit.cover,
       ),
     );
   }

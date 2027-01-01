@@ -58,6 +58,7 @@ flutter:
   generate: true
   assets:
     - assets/icon/app_icon.png
+    - assets/branding/deliveryflow_logo.png
   shaders:
     - shaders/frost_clay_hand.frag
   fonts:
