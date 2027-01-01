@@ -184,8 +184,10 @@ void main() {
         File('assets/branding/deliveryflow_icon_1024x1024.png').existsSync(),
         isTrue,
       );
-      expect(File('pubspec.yaml').readAsStringSync(),
-          isNot(contains('assets/branding')));
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('assets/branding/deliveryflow_logo.png'));
+      expect(pubspec, isNot(contains('deliveryflow_icon_1024x1024.png')));
+      expect(pubspec, isNot(contains('invite_generator_icon_1024x1024.png')));
     });
   });
 }

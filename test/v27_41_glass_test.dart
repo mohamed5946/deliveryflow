@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// .46 → .34 → .24, dark tint .30 → .20 → .14), gradient
 /// specular rim (brightest at top), radius 22/16/30, shadow
 /// black .32 dark / .10 light OUTSIDE the clip, dialog/sheet
-/// backdrop sigma 20 + barrier black .20.
+/// backdrop sigma 28 + navy barrier .40.
 void main() {
   Future<void> pump(
     WidgetTester tester,
@@ -49,15 +49,14 @@ void main() {
   group('Glass tokens', () {
     test('token constants match Apple glass degree', () {
       expect(GlassTokens.blurSigma, 28);
-      expect(GlassTokens.dialogBackdropSigma, 20);
+      expect(GlassTokens.dialogBackdropSigma, 28);
       expect(GlassTokens.radiusL, 22);
       expect(GlassTokens.radiusM, 16);
       expect(GlassTokens.radiusDialog, 30);
-      expect(GlassTokens.dialogBarrier, const Color(0x33000000));
+      expect(GlassTokens.dialogBarrier, const Color(0x66071426));
     });
 
-    testWidgets('dark fill/border/shadow, vertical gradient',
-        (tester) async {
+    testWidgets('dark fill/border/shadow, vertical gradient', (tester) async {
       await pump(tester, const Glass(child: Text('x')));
       final fill = glassFill(tester);
       final gradient = fill.gradient! as LinearGradient;
@@ -144,27 +143,26 @@ void main() {
       );
       final shadows = (outer.decoration as BoxDecoration).boxShadow!;
       expect(shadows, hasLength(3));
-      expect(shadows.first.color,
-          const Color(0xFF6780B2).withValues(alpha: 0.28));
+      expect(
+          shadows.first.color, const Color(0xFF6780B2).withValues(alpha: 0.28));
       expect(shadows.first.blurRadius, 22);
       expect(shadows.first.offset, const Offset(0, 11));
     });
 
-    testWidgets('blur: true uses sigma 28 BackdropFilter',
-        (tester) async {
+    testWidgets('blur: true uses sigma 28 BackdropFilter', (tester) async {
       await pump(
         tester,
         const Glass(blur: true, child: Text('x')),
       );
-      final filter =
-          tester.widget<BackdropFilter>(find.byType(BackdropFilter));
+      final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
       expect(
         filter.filter,
         ImageFilter.blur(sigmaX: 28, sigmaY: 28),
       );
     });
 
-    testWidgets('dark tinted floating fill is emphasis '
+    testWidgets(
+        'dark tinted floating fill is emphasis '
         '.44 → .32 → .24', (tester) async {
       await pump(
         tester,
@@ -189,8 +187,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     });
 
-    testWidgets('GlassNavBar is blurred glass, radius 30',
-        (tester) async {
+    testWidgets('GlassNavBar is blurred glass, radius 30', (tester) async {
       await pump(
         tester,
         const GlassNavBar(
@@ -201,8 +198,7 @@ void main() {
           labels: ['Home'],
         ),
       );
-      final filter =
-          tester.widget<BackdropFilter>(find.byType(BackdropFilter));
+      final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
       expect(filter.filter, ImageFilter.blur(sigmaX: 28, sigmaY: 28));
       final clip = tester.widget<ClipRRect>(find.byType(ClipRRect));
       expect(clip.borderRadius, BorderRadius.circular(30));
@@ -210,7 +206,8 @@ void main() {
   });
 
   group('showGlassDialog two-layer treatment', () {
-    testWidgets('backdrop sigma 20 + body sigma 28, barrier .20, '
+    testWidgets(
+        'backdrop sigma 28 + body sigma 28, barrier .40, '
         'result and dismissal preserved', (tester) async {
       bool? result;
       var completed = false;
@@ -243,11 +240,11 @@ void main() {
           .widgetList<BackdropFilter>(find.byType(BackdropFilter))
           .map((f) => f.filter)
           .toList();
-      expect(filters, contains(ImageFilter.blur(sigmaX: 20, sigmaY: 20)));
+      expect(filters, contains(ImageFilter.blur(sigmaX: 28, sigmaY: 28)));
       expect(filters, contains(ImageFilter.blur(sigmaX: 28, sigmaY: 28)));
       expect(filters.length, 2);
 
-      // Barrier color: the modal barrier paints black at .20.
+      // Barrier color: the modal barrier paints navy at .40.
       final barrier = tester.widget<ModalBarrier>(
         find.byType(ModalBarrier).last,
       );
@@ -299,10 +296,8 @@ void main() {
     });
   });
 
-
   group('floating nav pill (no backdrop strip)', () {
-    testWidgets('pill floats inset from edges over content',
-        (tester) async {
+    testWidgets('pill floats inset from edges over content', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -343,7 +338,7 @@ void main() {
   });
 
   group('showGlassBottomSheet Apple presentation', () {
-    testWidgets('backdrop blur sigma 20 + barrier .20, tap dismisses',
+    testWidgets('backdrop blur sigma 28 + barrier .40, tap dismisses',
         (tester) async {
       var completed = false;
       await pump(
@@ -371,7 +366,7 @@ void main() {
           .widgetList<BackdropFilter>(find.byType(BackdropFilter))
           .map((f) => f.filter)
           .toList();
-      expect(filters, contains(ImageFilter.blur(sigmaX: 20, sigmaY: 20)));
+      expect(filters, contains(ImageFilter.blur(sigmaX: 28, sigmaY: 28)));
       final barrier = tester.widget<ModalBarrier>(
         find.byType(ModalBarrier).last,
       );
@@ -400,7 +395,7 @@ void main() {
         expect(sheet.elevation, 0);
         expect(sheet.modalElevation, 0);
         expect(sheet.surfaceTintColor, Colors.transparent);
-        expect(sheet.modalBarrierColor, const Color(0x33000000));
+        expect(sheet.modalBarrierColor, const Color(0x66071426));
       });
     }
   });
