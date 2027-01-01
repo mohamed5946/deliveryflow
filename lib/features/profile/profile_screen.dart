@@ -2241,8 +2241,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Value card. Label and value both wrap in full; neither is
-  /// ellipsised, including long Arabic labels and Latin addresses.
+  /// Value card. The full label sits above the full value, so a
+  /// long Arabic label or Latin address can wrap naturally without
+  /// squeezing either side or ellipsising anything.
   Widget _valueRow({
     required IconData icon,
     required String label,
@@ -2257,20 +2258,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
           Expanded(
-            flex: 3,
-            child: Text(label, softWrap: true, style: _innerLabelStyle()),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            flex: 2,
-            child: Text(
-              value,
-              softWrap: true,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.25),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, softWrap: true, style: _innerLabelStyle()),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  softWrap: true,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: scheme.onSurface.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 12),
           Icon(
             Icons.chevron_right_rounded,
             size: 20,
@@ -2318,13 +2324,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   /// Static information card. [wrapValue] is retained for call-site
-  /// compatibility; values now always wrap in full.
+  /// compatibility; the label and value now always wrap in full,
+  /// with the value below the label to prevent text stacking.
   Widget _infoRow({
     required IconData icon,
     required String label,
     required String value,
     bool wrapValue = false,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     return _innerCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2332,17 +2340,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
           Expanded(
-            flex: 3,
-            child: Text(label, softWrap: true, style: _innerLabelStyle()),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            flex: 2,
-            child: Text(
-              value,
-              softWrap: true,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.25),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, softWrap: true, style: _innerLabelStyle()),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  softWrap: true,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: scheme.onSurface.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

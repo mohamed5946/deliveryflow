@@ -73,8 +73,7 @@ Future<void> _pumpScreen(
     ProviderScope(
       overrides: [
         databaseServiceProvider.overrideWithValue(db),
-        notificationServiceProvider
-            .overrideWithValue(NotificationService()),
+        notificationServiceProvider.overrideWithValue(NotificationService()),
       ],
       child: MaterialApp(
         theme: AppTheme.light(),
@@ -105,12 +104,9 @@ void main() {
           AppLockFailure.notAvailable);
       expect(mapAuthException(PlatformException(code: 'LockedOut')),
           AppLockFailure.lockedOut);
-      expect(
-          mapAuthException(
-              PlatformException(code: 'PermanentlyLockedOut')),
+      expect(mapAuthException(PlatformException(code: 'PermanentlyLockedOut')),
           AppLockFailure.lockedOut);
-      expect(
-          mapAuthException(PlatformException(code: 'auth_in_progress')),
+      expect(mapAuthException(PlatformException(code: 'auth_in_progress')),
           AppLockFailure.busy);
       expect(mapAuthException(PlatformException(code: 'no_activity')),
           AppLockFailure.busy);
@@ -120,8 +116,7 @@ void main() {
     });
 
     test('throwing client yields structured result with detail', () async {
-      final svc = AppLockService(
-          _ThrowingClient(throwCode: 'NotAvailable'));
+      final svc = AppLockService(_ThrowingClient(throwCode: 'NotAvailable'));
       final r = await svc.authenticateDetailed(localizedReason: 'test');
       expect(r.ok, isFalse);
       expect(r.failure, AppLockFailure.notAvailable);
@@ -131,10 +126,9 @@ void main() {
     test('empty enrolled biometrics is reported, success stays ok', () async {
       final empty = AppLockService(_ThrowingClient(enrolled: const []));
       expect(await empty.enrolledBiometrics(), isEmpty);
-      final okSvc = AppLockService(_ThrowingClient(
-          enrolled: const [BiometricType.fingerprint]));
-      expect(await okSvc.enrolledBiometrics(),
-          [BiometricType.fingerprint]);
+      final okSvc = AppLockService(
+          _ThrowingClient(enrolled: const [BiometricType.fingerprint]));
+      expect(await okSvc.enrolledBiometrics(), [BiometricType.fingerprint]);
       final r = await okSvc.authenticateDetailed(localizedReason: 'test');
       expect(r.ok, isTrue);
       expect(r.failure, isNull);
@@ -149,15 +143,17 @@ void main() {
   });
 
   group('v27.26 fingerprint: wiring', () {
-    test('service exposes detailed auth + enrolled precheck, gate uses it',
-        () {
+    test('service exposes detailed auth + enrolled precheck, gate uses it', () {
       final service =
           File('lib/core/app_lock/app_lock_service.dart').readAsStringSync();
       expect(service, contains('authenticateDetailed'));
       expect(service, contains('getAvailableBiometrics'));
       expect(service, contains('mapAuthException'));
       // No more swallowed errors in the production client.
-      expect(service, isNot(contains('catch (_) {\n      return false;\n    }\n  }\n\n  @override\n  Future<AppLockAuthResult>')));
+      expect(
+          service,
+          isNot(contains(
+              'catch (_) {\n      return false;\n    }\n  }\n\n  @override\n  Future<AppLockAuthResult>')));
       final gate =
           File('lib/core/app_lock/app_lock_gate.dart').readAsStringSync();
       expect(gate, contains('authenticateDetailed'));
@@ -184,8 +180,7 @@ void main() {
     late DatabaseService db;
 
     setUp(() async {
-      tmp = Directory(
-          '/tmp/df_v2726_${DateTime.now().microsecondsSinceEpoch}');
+      tmp = Directory('/tmp/df_v2726_${DateTime.now().microsecondsSinceEpoch}');
       tmp.createSync(recursive: true);
       db = DatabaseService();
       await db.init(hivePath: tmp.path);
@@ -196,8 +191,7 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    testWidgets('seven group cards hold their controls inline',
-        (tester) async {
+    testWidgets('seven group cards hold their controls inline', (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -289,8 +283,10 @@ void main() {
       }
       expect(profile, isNot(contains('_ProfileDetailPage')));
       expect(profile, isNot(contains('_quickLinksBody')));
-      // Value rows are bounded + single-line with ellipsis (the fix).
-      expect(profile, contains('TextOverflow.ellipsis'));
+      // Inner setting cards wrap labels/values in full; the old
+      // ellipsis truncation must not return.
+      expect(profile, contains('SettingsInnerCard'));
+      expect(profile, isNot(contains('TextOverflow.ellipsis')));
     });
   });
 }
