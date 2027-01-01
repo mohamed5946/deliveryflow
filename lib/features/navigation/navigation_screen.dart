@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/tracking/live_location_gate.dart';
 import '../../core/tracking/route_snap_service.dart';
 import '../../theme/design_system.dart';
 import '../../theme/top_snack_bar.dart';
@@ -77,6 +78,14 @@ class _NavigationScreenState extends State<NavigationScreen>
   final RouteSnapService _snap = RouteSnapService();
   StreamSubscription<Position>? _posSub;
   Timer? _routeTimer;
+
+  /// Elite-perf: display-rate gate between the raw GPS stream and
+  /// the UI. Bursts faster than 2 fixes/sec, sub-3 m jitter and
+  /// coarse (>50 m) fixes are coalesced away before they can touch
+  /// the marker notifier, camera or deviation check. The first fix
+  /// always passes. Background km tracking does NOT use this gate —
+  /// it must see every step.
+  final LiveLocationGate _fixGate = LiveLocationGate();
   LatLng? _current;
   List<LatLng> _routePoints = [];
   double? _remainingKm;
@@ -208,9 +217,19 @@ class _NavigationScreenState extends State<NavigationScreen>
   }
 
   Future<void> _onPosition(Position p) async {
+    if (!mounted) return;
+    // Elite-perf gate: coalesce GPS bursts before any UI work.
+    final accepted = _fixGate.accept(
+      LiveFix(
+        lat: p.latitude,
+        lng: p.longitude,
+        atMillis: p.timestamp.millisecondsSinceEpoch,
+        accuracyM: p.accuracy,
+      ),
+    );
+    if (!accepted) return;
     final pos = LatLng(p.latitude, p.longitude);
     final first = _current == null;
-    if (!mounted) return;
     // Stable bearing: trust GPS heading only while actually moving
     // (speed > 2 m/s); ignore tiny changes to avoid camera jitter.
     if (p.speed > 2 && p.heading >= 0 && p.heading <= 360) {
