@@ -58,7 +58,8 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester,
+      {Locale locale = const Locale('ar')}) async {
     final router = GoRouter(
       initialLocation: '/schedule',
       routes: [
@@ -84,7 +85,7 @@ void main() {
         child: MaterialApp.router(
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
-          locale: const Locale('ar'),
+          locale: locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -93,6 +94,14 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           routerConfig: router,
+          // Reduce-motion: stagger entrances render immediately,
+          // so the test does not software-render hundreds of
+          // glass animation frames in CI.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: true),
+            child: child!,
+          ),
         ),
       ),
     );
@@ -106,38 +115,65 @@ void main() {
 
     // Current week: today (working plan, nothing recorded) is still
     // "not started" — the day-off chip must not claim it yet.
-    // The rows live in a viewport-sized ListView whose children are
-    // created on demand: on Saturday today is the last row, below
-    // the fold, so its element is not built until scrolled into
-    // view — scroll first, exactly as a real user would.
-    // v27.40: future working days ALSO show "not started", so on any
-    // day but Saturday several rows carry the label — scroll to the
-    // FIRST one, which is always today (past days show day-off).
-    await tester.scrollUntilVisible(find.text('لم يبدأ').first, 200);
-    expect(find.text('لم يبدأ'), findsWidgets);
+    // v27.40: future working days ALSO show "not started".
+    expect(find.text('لم يبدأ', skipOffstage: false), findsWidgets);
 
-    // Go to the previous week: every day is in the past. The scroll
-    // above pushed the week navigator out of the built viewport, so
-    // scroll it back into view first.
-    await tester.scrollUntilVisible(
-      find.byIcon(Icons.chevron_left_rounded),
-      -200,
-    );
+    // Go to the previous week: every day is in the past.
     await tester.tap(find.byIcon(Icons.chevron_left_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     // The six orderless past days show the day-off chip; the worked
     // day shows مكتمل with its orders count.
-    expect(find.text('يوم إجازة'), findsWidgets);
-    expect(find.text('مكتمل'), findsOneWidget);
-    expect(find.text('3 أوردرات مكتملة'), findsOneWidget);
+    expect(find.text('يوم إجازة', skipOffstage: false), findsWidgets);
+    expect(find.text('مكتمل', skipOffstage: false), findsOneWidget);
+    expect(
+        find.text('3 أوردرات مكتملة', skipOffstage: false), findsOneWidget);
 
     // Tapping the worked day's row opens its orders, not the editor.
-    await tester.ensureVisible(find.text('مكتمل'));
+    // Instant jump instead of ensureVisible: ensureVisible settles
+    // with pumpAndSettle, which re-renders this glass list frame
+    // after frame in CI software rendering and crawled for minutes.
+    final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first);
+    final chipCenter =
+        tester.getCenter(find.text('مكتمل', skipOffstage: false));
+    scrollable.position.jumpTo(
+        (scrollable.position.pixels + chipCenter.dy - 300)
+            .clamp(0.0, scrollable.position.maxScrollExtent));
+    await tester.pump();
     await tester.tap(find.text('مكتمل'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('orders-for:$workedDayKey'), findsOneWidget);
+  });
+
+  // v27.42: on a narrow phone the English day name must stay on
+  // ONE line — Wednesday/Thursday used to wrap mid-word
+  // ("Wednes/day") when time + chip squeezed the column.
+  testWidgets('day name never wraps mid-word on narrow screen',
+      (tester) async {
+    // Narrow width: the squeeze that wrapped the day name.
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    // Day names follow the settings language, not the app locale.
+    // Hive writes are real IO: inside testWidgets' fake-async zone
+    // the future never completes and the test hangs to timeout.
+    await tester
+        .runAsync(() => db.saveSettings(db.settings..languageCode = 'en'));
+    await pumpScreen(tester, locale: const Locale('en'));
+
+    final wed =
+        tester.widget<Text>(find.text('Wednesday', skipOffstage: false));
+    expect(wed.maxLines, 1);
+    expect(wed.softWrap, isFalse);
+    // One line of titleSmall text, not two stacked fragments.
+    expect(
+        tester.getSize(find.text('Wednesday', skipOffstage: false)).height,
+        lessThan(30));
+    expect(
+        tester.getSize(find.text('Thursday', skipOffstage: false)).height,
+        lessThan(30));
   });
 }

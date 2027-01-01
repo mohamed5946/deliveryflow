@@ -887,13 +887,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancelOrderConfirm =>
-      'Cancel this order? It will stay on record as cancelled.';
+      'Cancel this order? It will stay on record as cancelled, and the return trip to the mart will still count.';
 
   @override
   String get orderReturned => 'Order returned';
 
   @override
   String get orderCancelled => 'Order cancelled';
+
+  @override
+  String get cancelReturnStarted =>
+      'Order cancelled — return trip to the mart is running';
+
+  @override
+  String get cancelledReturnFinished => 'Arrived at the mart — order cancelled';
 
   @override
   String get perOrderPricing => 'Per-order pricing';
@@ -974,6 +981,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deliveryTime => 'Delivery time to customer';
 
   @override
+  String get customerArrivalTime => 'Customer arrival time';
+
+  @override
   String get returnLeg => 'Return (customer → mart)';
 
   @override
@@ -1040,6 +1050,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noOrdersThisDay => 'No orders recorded this day';
+
+  @override
+  String get completedOrdersTitle => 'Completed orders';
+
+  @override
+  String get noCompletedOrdersThisDay => 'No completed orders this day';
+
+  @override
+  String get noTotalOrdersThisDay =>
+      'No completed, returned or cancelled orders this day';
 
   @override
   String get deleteWeekTitle => 'Delete week?';
@@ -1723,4 +1743,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkForUpdates => 'Check for updates';
+
+  @override
+  String get postUpdateWelcomeTitle =>
+      'Anything you need, Maghribi and Abanoub';
+
+  @override
+  String get postUpdateWelcomeDone => 'Consider it done';
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -69,9 +70,27 @@ Future<void> writeArrivalNoResponse(String? payload) async {
       'promptId': parsed.promptId,
       'at': DateTime.now().millisecondsSinceEpoch,
     }));
-  } catch (_) {
+  } catch (e) {
     // Best effort: if the response can't be recorded the countdown
-    // simply confirms — the same outcome as no tap at all.
+    // simply confirms — the same outcome as no tap at all. But
+    // never silently (v27.42): this exact failure mode hid for
+    // versions, so leave a trace. The background isolate has no
+    // AppLogService (Hive lives in the main isolate), so the
+    // trace is logcat + an append-only file next to the response
+    // file, readable from the diagnostics export path.
+    debugPrint('arrival «لا» response write failed: $e');
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      await File('${dir.path}/arrival_diagnostics.log').writeAsString(
+        '${DateTime.now().toIso8601String()} '
+        'writeArrivalNoResponse failed '
+        'order=${parsed.orderId} leg=${parsed.leg} '
+        'prompt=${parsed.promptId}: $e\n',
+        mode: FileMode.append,
+      );
+    } catch (_) {
+      // Even the trace failed; logcat above is all that remains.
+    }
   }
 }
 
@@ -132,6 +151,13 @@ class ArrivalPromptPoster {
         const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
+        // v27.42 hardening: re-register the background «لا»
+        // handler here too. The callback handle is persisted
+        // natively at initialize time; this isolate initializes
+        // AFTER NotificationService, so a callback-less initialize
+        // must never be able to clobber the stored handle.
+        onDidReceiveBackgroundNotificationResponse:
+            arrivalNotificationResponseBackground,
       );
       const channel = AndroidNotificationChannel(
         ArrivalNotifications.channelId,

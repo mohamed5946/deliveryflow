@@ -8,15 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 /// v27.21 performance regression tests:
-/// (a) GlassCard blur is cached behind a RepaintBoundary,
+/// (a) v27.43: exactly one RepaintBoundary caches the rim
+///     painter only; blur itself is never wrapped (v27.41 law),
 /// (b) displayed polylines are downsampled to <=500 points keeping
 ///     first/last (stored lists are never touched — the function
 ///     takes a list and returns a new one),
 /// (c) the frame-timing collector computes average FPS from
 ///     synthetic timings and tracks the worst frame.
 void main() {
-  group('RepaintBoundary around GlassCard blur', () {
-    testWidgets('GlassCard BackdropFilter sits under a RepaintBoundary',
+  group('Rim-only RepaintBoundary, blur unwrapped (v27.43)', () {
+    testWidgets('GlassCard has rim-only RepaintBoundary',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -30,16 +31,19 @@ void main() {
       );
       await tester.pump();
       expect(find.text('hello'), findsOneWidget);
+      // GlassCard is a scrolling-list surface: translucent fill
+      // without BackdropFilter. v27.43 caches the rim painter in
+      // exactly one RepaintBoundary; blur stays unwrapped.
       expect(
-        find.ancestor(
-          of: find.byType(BackdropFilter),
+        find.descendant(
+          of: find.byType(GlassCard),
           matching: find.byType(RepaintBoundary),
         ),
-        findsWidgets,
+        findsOneWidget,
       );
     });
 
-    testWidgets('GlassNavBar blur sits under a RepaintBoundary',
+    testWidgets('GlassNavBar has rim-only RepaintBoundary',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -59,12 +63,13 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.byType(BackdropFilter), findsWidgets);
       expect(
-        find.ancestor(
-          of: find.byType(BackdropFilter),
+        find.descendant(
+          of: find.byType(GlassNavBar),
           matching: find.byType(RepaintBoundary),
         ),
-        findsWidgets,
+        findsOneWidget,
       );
     });
   });

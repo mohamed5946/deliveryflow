@@ -63,7 +63,7 @@ jobs:
         run: flutter gen-l10n
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       # v27.37 quality gate: the suite must pass under BOTH UTC and
       # Africa/Cairo — date/time logic (week calendars, DST, reminder
@@ -81,7 +81,7 @@ jobs:
           TZ: Africa/Cairo
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

@@ -709,7 +709,7 @@ class _AdjustmentsSectionState extends ConsumerState<_AdjustmentsSection> {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: const Text('Delete adjustment?'),
         content: Text(
           '${a.isBonus ? 'Bonus' : 'Deduction'} of '
@@ -782,7 +782,7 @@ class _AdjustmentDialogState extends State<_AdjustmentDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GlassAlertDialog(
       title: Text(widget.existing == null
           ? 'Add adjustment'
           : 'Edit adjustment'),

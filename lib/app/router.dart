@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../core/providers.dart';
 import '../core/update/app_update.dart';
 import '../core/update/app_update_flow.dart';
+import '../core/update/post_update_welcome.dart';
 import '../core/update/updates_screen.dart';
 import 'first_run_redirect.dart';
 import '../theme/design_system.dart';
@@ -206,25 +207,40 @@ final routerProvider = Provider<GoRouter>((ref) {
                 // it can push the Software Update screen. Foreground
                 // only — no background work while the app is closed.
                 Consumer(
-                  builder: (context, ref, _) => AppUpdateLaunchCheck(
-                    flow: AppUpdateFlow(
-                      service: AppUpdateService(
-                        log: ref.watch(appLogServiceProvider),
+                  builder: (context, ref, _) {
+                    final log = ref.watch(appLogServiceProvider);
+                    // v27.41: existing-user snapshot from process
+                    // start (see post_update_welcome.dart).
+                    final existingUser =
+                        ref.watch(postUpdateExistingUserProvider);
+                    return AppUpdateLaunchCheck(
+                      flow: AppUpdateFlow(
+                        service: AppUpdateService(log: log),
                       ),
-                    ),
-                  ),
+                      // v27.41 (item 9): one-time «أي خدمة يا اخواتي مغربي وأبانوب»
+                      // welcome first, awaited, so it never stacks
+                      // with a possible Software Update screen.
+                      beforeCheck: (ctx) => maybeShowPostUpdateWelcome(
+                        ctx,
+                        existingUserAtLaunch: existingUser,
+                        log: log,
+                      ),
+                    );
+                  },
                 ),
                 const AuroraBackground(),
                 // Top padding: header content on the tab screens must sit
                 // well BELOW the phone's status bar (time/battery/icons)
                 // with comfortable breathing space, like the mockup.
-                // Bottom padding keeps list content from hiding under
-                // the floating bar; the background still bleeds behind
-                // on all edges (no black bands).
+                // NO bottom padding: the nav pill floats over the
+                // content with transparent corners — no reserved
+                // strip/rectangle behind it, content scrolls visibly
+                // behind and around the pill. Each tab screen adds
+                // GlassTokens.navClearanceOf to its scrollable's
+                // bottom padding so the last item can scroll clear.
                 Padding(
                   padding: EdgeInsets.only(
                     top: MediaQuery.of(context).padding.top + 20,
-                    bottom: 96 + bottomInset,
                   ),
                   child: _TabTransition(
                     index: navigationShell.currentIndex,

@@ -94,7 +94,7 @@ class _DiagnosticsLogScreenState
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.diagnosticsLogClearConfirmTitle),
         content: Text(l10n.diagnosticsLogClearConfirmBody),
         actions: [

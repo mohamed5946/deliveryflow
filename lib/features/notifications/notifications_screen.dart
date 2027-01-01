@@ -131,7 +131,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           : items.isEmpty
               ? _EmptyNotifications(l10n: l10n, text: text)
               : StaggeredList(
-                  padding: GlassTokens.screenPadding,
+                  // v27.42: pushed over the shell — last row must
+                  // scroll clear of the floating nav pill.
+                  padding: EdgeInsets.fromLTRB(16, 16, 16,
+                      16 + GlassTokens.navClearanceOf(context)),
                   itemCount: items.length,
                   itemBuilder: (ctx, i) {
                     final item = items[i];

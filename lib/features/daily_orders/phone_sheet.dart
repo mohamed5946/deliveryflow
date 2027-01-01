@@ -12,13 +12,13 @@ Future<void> showCustomerPhoneSheet(
     BuildContext context, String phone) {
   final l10n = AppLocalizations.of(context);
   final text = Theme.of(context).textTheme;
-  return showModalBottomSheet(
+  return showGlassBottomSheet(
     context: context,
-    backgroundColor: Colors.transparent,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: GlassCard(
+          blur: true,
           borderRadius: GlassTokens.radiusL,
           child: Column(
             mainAxisSize: MainAxisSize.min,

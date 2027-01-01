@@ -831,7 +831,7 @@ class _CloudAccountScreenState extends ConsumerState<CloudAccountScreen> {
     if (!mounted) return;
     final accepted = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: const Text('Upload your local data?'),
         content: Text(
           'Found ${data.summaries.length} days of local data on this '
@@ -995,7 +995,7 @@ class _CloudAccountScreenState extends ConsumerState<CloudAccountScreen> {
   Future<void> _confirmSignOut(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: const Text('Sign out?'),
         content: const Text(
           'You will return to the account-choice screen. Your '
@@ -1026,7 +1026,7 @@ class _CloudAccountScreenState extends ConsumerState<CloudAccountScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+        builder: (ctx, setDialogState) => GlassAlertDialog(
           title: const Text('Change username'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1102,7 +1102,7 @@ class _CloudAccountScreenState extends ConsumerState<CloudAccountScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+        builder: (ctx, setDialogState) => GlassAlertDialog(
           title: const Text('Forget password or username'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1286,7 +1286,7 @@ class _ChangePasswordDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return GlassAlertDialog(
       title: const Text('Change password'),
       content: _ChangePasswordForm(
         onDone: () => Navigator.pop(context, true),

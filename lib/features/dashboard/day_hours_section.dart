@@ -145,7 +145,7 @@ class DayHoursSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(isAdd ? l10n.confirmAddBlock : l10n.confirmDeleteBlock),
         actions: [
           TextButton(
@@ -171,7 +171,7 @@ class DayHoursSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.confirmDeleteBlock),
         actions: [
           TextButton(
@@ -194,7 +194,7 @@ class DayHoursSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         content: Text(l10n.blockProtectedHasOrders),
         actions: [
           TextButton(
@@ -214,7 +214,7 @@ class DayHoursSection extends StatelessWidget {
     if (hours.isEmpty) return;
     final picked = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.assignHourTitle),
         content: SizedBox(
           width: double.maxFinite,

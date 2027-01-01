@@ -1757,7 +1757,7 @@ abstract class AppLocalizations {
   /// No description provided for @cancelOrderConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Cancel this order? It will stay on record as cancelled.'**
+  /// **'Cancel this order? It will stay on record as cancelled, and the return trip to the mart will still count.'**
   String get cancelOrderConfirm;
 
   /// No description provided for @orderReturned.
@@ -1771,6 +1771,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Order cancelled'**
   String get orderCancelled;
+
+  /// No description provided for @cancelReturnStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Order cancelled — return trip to the mart is running'**
+  String get cancelReturnStarted;
+
+  /// No description provided for @cancelledReturnFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived at the mart — order cancelled'**
+  String get cancelledReturnFinished;
 
   /// No description provided for @perOrderPricing.
   ///
@@ -1922,6 +1934,12 @@ abstract class AppLocalizations {
   /// **'Delivery time to customer'**
   String get deliveryTime;
 
+  /// No description provided for @customerArrivalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer arrival time'**
+  String get customerArrivalTime;
+
   /// No description provided for @returnLeg.
   ///
   /// In en, this message translates to:
@@ -2047,6 +2065,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No orders recorded this day'**
   String get noOrdersThisDay;
+
+  /// No description provided for @completedOrdersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed orders'**
+  String get completedOrdersTitle;
+
+  /// No description provided for @noCompletedOrdersThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed orders this day'**
+  String get noCompletedOrdersThisDay;
+
+  /// No description provided for @noTotalOrdersThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed, returned or cancelled orders this day'**
+  String get noTotalOrdersThisDay;
 
   /// No description provided for @deleteWeekTitle.
   ///
@@ -3325,6 +3361,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check for updates'**
   String get checkForUpdates;
+
+  /// No description provided for @postUpdateWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything you need, Maghribi and Abanoub'**
+  String get postUpdateWelcomeTitle;
+
+  /// No description provided for @postUpdateWelcomeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Consider it done'**
+  String get postUpdateWelcomeDone;
 }
 
 class _AppLocalizationsDelegate

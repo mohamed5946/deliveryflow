@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../core/providers.dart';
 import '../core/app_lock/app_lock_gate.dart';
 import '../theme/app_theme.dart';
+import '../theme/glass_warmup.dart';
 import '../theme/theme_reveal.dart';
 import 'router.dart';
 
@@ -55,6 +56,9 @@ class DeliveryFlowApp extends ConsumerWidget {
             ),
           ),
           const Positioned.fill(child: ThemeRevealOverlay()),
+          // v27.43: warm glass/blur/shadow paths offscreen after
+          // the first frame so the first animation does not stutter.
+          const GlassWarmUp(),
         ],
       ),
       routerConfig: router,

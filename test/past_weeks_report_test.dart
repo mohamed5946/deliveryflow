@@ -76,23 +76,23 @@ void main() {
     expect(data.weeks.length, 2);
 
     final current = data.weeks[0];
-    expect(current.totalOrders, 4);
+    expect(current.totalOrdersAll, 4);
     expect(current.totalKm, 10);
     expect(current.totalHours, 7);
     // 4 orders × 10 + 1 paid day × 100.
     expect(current.totalEarnings, 140);
     final sunday = current.days[0];
-    expect(sunday.orders, 4);
+    expect(sunday.ordersAll, 4);
     expect(sunday.isDayOff, isFalse);
     expect(sunday.earnings, 140);
 
     final last = data.weeks[1];
-    expect(last.totalOrders, 3);
+    expect(last.totalOrdersAll, 3);
     // 3 orders × 10 + 1 paid day × 100.
     expect(last.totalEarnings, 130);
     // The recorded 0-order day is a day off and earns nothing.
     final offDay = last.days[3];
-    expect(offDay.orders, 0);
+    expect(offDay.ordersAll, 0);
     expect(offDay.isDayOff, isTrue);
     expect(offDay.earnings, 0);
     final paidDay = last.days[2];
@@ -100,7 +100,7 @@ void main() {
     expect(paidDay.earnings, 130);
 
     // Grand totals fold the weeks.
-    expect(data.totalOrders, 7);
+    expect(data.totalOrdersAll, 7);
     expect(data.totalKm, 10);
     expect(data.totalHours, 7);
     expect(data.totalEarnings, 270);
@@ -142,7 +142,7 @@ void main() {
     );
     expect(lastOnly.weeks.length, 1);
     expect(lastOnly.weeks.single.weekStartKey, lastWeekKey);
-    expect(lastOnly.totalOrders, 3);
+    expect(lastOnly.totalOrdersAll, 3);
     expect(lastOnly.totalEarnings, 130);
 
     final currentOnly = builder.build(
@@ -153,7 +153,7 @@ void main() {
     );
     expect(currentOnly.weeks.length, 1);
     expect(currentOnly.weeks.single.weekStartKey, currentWeekKey);
-    expect(currentOnly.totalOrders, 4);
+    expect(currentOnly.totalOrdersAll, 4);
     expect(currentOnly.totalEarnings, 140);
 
     // An unknown week key scopes to nothing (the UI then says so).

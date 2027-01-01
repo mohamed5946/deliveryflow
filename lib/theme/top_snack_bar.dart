@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'design_system.dart';
+
 /// v27.4: top snackbars — the app's single notification-bar style.
 ///
 /// Mohamed asked for every in-app bar to slide DOWN from the top of
@@ -135,12 +137,15 @@ class _TopBannerState extends State<_TopBanner>
           onVerticalDragEnd: (details) {
             if ((details.primaryVelocity ?? 0) < -150) dismiss();
           },
-          child: Material(
-            color: scheme.inverseSurface,
-            elevation: 6,
-            shadowColor: Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
+          // v27.41: floating overlay = Glass(blur: true, radius 16),
+          // PlayHub menu/overlay treatment. Material stays only as
+          // the ink surface for the action button.
+          child: Glass(
+            blur: true,
+            radius: GlassTokens.radiusM,
+            child: Material(
+              color: Colors.transparent,
+              child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
@@ -148,7 +153,7 @@ class _TopBannerState extends State<_TopBanner>
                     child: Text(
                       widget.message,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onInverseSurface,
+                        color: scheme.onSurface,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -158,12 +163,13 @@ class _TopBannerState extends State<_TopBanner>
                     TextButton(
                       onPressed: widget.onAction,
                       style: TextButton.styleFrom(
-                        foregroundColor: scheme.inversePrimary,
+                        foregroundColor: scheme.primary,
                       ),
                       child: Text(widget.actionLabel!),
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),

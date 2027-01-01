@@ -182,7 +182,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             tabIndex: 2,
             child: StaggeredScope(
               child: ListView(
-                padding: GlassTokens.screenPadding,
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
                 children: [
                   Text(range,
                       style: text.titleMedium
@@ -210,7 +211,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                         Expanded(
                           child: StatTile(
                             label: l10n.totalOrders,
-                            value: '${r.totalOrders}',
+                            // v27.41 item 6: display Total —
+                            // returned/cancelled included; the pay
+                            // count stays in the salary card below.
+                            value: '${r.totalOrdersAll}',
                             icon: Icons.shopping_bag_rounded,
                             accent: LiquidPalette.skyBlue,
                           ),
@@ -376,8 +380,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                             error: (_, __) => const SizedBox.shrink(),
                             data: (p) => Column(
                               children: [
-                                _kv('${l10n.totalOrders} (${l10n.vsLastWeek})',
-                                    _delta(r.totalOrders, p.totalOrders), text),
+                                _kv(
+                                    '${l10n.totalOrders} (${l10n.vsLastWeek})',
+                                    _delta(r.totalOrdersAll, p.totalOrdersAll),
+                                    text),
                                 _kv(
                                     '${l10n.totalRecordedHours} (${l10n.vsLastWeek})',
                                     _deltaHours(r.totalRecordedHours,
@@ -488,13 +494,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       if (mounted) showTopSnackBar(context, l10n.pdfNoWeeks);
       return;
     }
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showGlassBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          // v27.43: nav clearance so the last weeks are not hidden
+          // behind the floating nav pill (Mohamed's screenshot).
+          padding: EdgeInsets.fromLTRB(
+              16, 0, 16, 16 + GlassTokens.navClearanceOf(sheetContext)),
           child: GlassCard(
+            blur: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -503,6 +512,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               child: StaggeredScope(
                 child: ListView(
                   shrinkWrap: true,
+                  padding: const EdgeInsets.only(bottom: 8),
                   children: [
                     Text(l10n.pdfExportScopeTitle,
                         style: Theme.of(sheetContext)
@@ -632,7 +642,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
         final text = Theme.of(ctx).textTheme;
-        return AlertDialog(
+        return GlassAlertDialog(
           title: Row(
             children: [
               Icon(Icons.error_outline_rounded, color: scheme.error, size: 28),
@@ -696,10 +706,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     // orders were bulk-logged (no counted entries) no longer shows 0/0.
     // v27.40: returned/cancelled follow the counting setting, and
     // their rows only appear when the day actually has any.
-    final countReturnedAsNormal = ref.watch(
-        settingsProvider.select((s) => s.countReturnedAsNormal));
-    final tallies = daySummaryTallies(rec,
-        countReturnedAsNormal: countReturnedAsNormal);
+    final countReturnedAsNormal =
+        ref.watch(settingsProvider.select((s) => s.countReturnedAsNormal));
+    final tallies =
+        daySummaryTallies(rec, countReturnedAsNormal: countReturnedAsNormal);
     final completed = tallies.completed;
     final inProgress = tallies.inProgress;
     final pending = tallies.pending;
@@ -785,8 +795,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           breakdownRow(l10n.statusPending, pending, Colors.grey,
               Icons.hourglass_empty_rounded),
           if (returned > 0)
-            breakdownRow(l10n.statusReturned, returned,
-                Colors.amber.shade700, Icons.undo_rounded),
+            breakdownRow(l10n.statusReturned, returned, Colors.amber.shade700,
+                Icons.undo_rounded),
           if (cancelled > 0)
             breakdownRow(l10n.statusCancelled, cancelled, Colors.grey,
                 Icons.cancel_outlined),
@@ -937,6 +947,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 '${_fmtMoney(daysPay)} ${l10n.egpUnit}'),
             const SizedBox(height: 6),
           ],
+          // v27.41: deliberately the PAY count here — it is the
+          // salary multiplier, unlike the display Total above.
           _salaryRow(
               text,
               scheme,
@@ -1082,7 +1094,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               x: i,
               barRods: [
                 BarChartRodData(
-                  toY: (r.days[i].orders ?? 0).toDouble(),
+                  // v27.41: bars show the display Total per day.
+                  toY: r.days[i].ordersAll.toDouble(),
                   width: 16,
                   borderRadius: BorderRadius.circular(6),
                   gradient: const LinearGradient(
@@ -1193,7 +1206,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   Text(
                     d.orders == null
                         ? l10n.unrecorded
-                        : l10n.ordersCount(d.orders!),
+                        // v27.41: display Total for the day
+                        // (returned/cancelled included).
+                        : l10n.ordersCount(d.ordersAll),
                     style: text.bodySmall?.copyWith(
                         color: d.orders == null ? scheme.tertiary : null),
                   ),
@@ -1256,8 +1271,7 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
     return FutureBuilder<List<CloudAdjustment>>(
       future: backend.listAdjustments(account.uid),
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting ||
-            snap.hasError) {
+        if (snap.connectionState == ConnectionState.waiting || snap.hasError) {
           return const SizedBox.shrink();
         }
         final week = adjustmentsForWeek(
@@ -1296,9 +1310,7 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
                               ? Icons.add_circle_rounded
                               : Icons.remove_circle_rounded,
                           size: 18,
-                          color: a.isBonus
-                              ? scheme.primary
-                              : scheme.error,
+                          color: a.isBonus ? scheme.primary : scheme.error,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1313,8 +1325,8 @@ class _ManagerAdjustmentsCard extends ConsumerWidget {
                               Text(
                                 '${DateFormat('d/M/yyyy').format(DateTime.fromMillisecondsSinceEpoch(a.createdAtMillis).toLocal())} · من المدير',
                                 style: text.bodySmall?.copyWith(
-                                  color: scheme.onSurface
-                                      .withValues(alpha: 0.6),
+                                  color:
+                                      scheme.onSurface.withValues(alpha: 0.6),
                                 ),
                               ),
                             ],

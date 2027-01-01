@@ -68,7 +68,10 @@ class WeeklyHeatmapScreen extends ConsumerWidget {
               ),
             )
           : Padding(
-              padding: GlassTokens.screenPadding,
+              // v27.42: pushed over the shell — map must end above
+              // the floating nav pill, not under it.
+              padding: EdgeInsets.fromLTRB(16, 16, 16,
+                  16 + GlassTokens.navClearanceOf(context)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

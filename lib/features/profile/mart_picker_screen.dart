@@ -210,22 +210,16 @@ class _MartPickerScreenState extends ConsumerState<MartPickerScreen> {
               ],
             ),
           ),
-          Container(
+          // v27.41: floating panel over the map = glass with blur
+          // (was opaque scheme.surface).
+          SizedBox(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, -3),
-                ),
-              ],
-            ),
-            child: Column(
+            child: Glass(
+              blur: true,
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(GlassTokens.radiusL)),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -293,6 +287,7 @@ class _MartPickerScreenState extends ConsumerState<MartPickerScreen> {
                     ),
                   ),
               ],
+              ),
             ),
           ),
         ],

@@ -593,7 +593,7 @@ Future<void> handleSharedGeoUri(
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
         final text = Theme.of(ctx).textTheme;
-        return AlertDialog(
+        return GlassAlertDialog(
           title: Row(
             children: [
               Icon(Icons.error_outline_rounded,
@@ -712,7 +712,7 @@ Future<void> handleSharedGeoUri(
       context: context,
       barrierDismissible: false,
       useRootNavigator: true,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         content: Row(
           children: [
             ValueListenableBuilder<double>(
@@ -855,7 +855,7 @@ Future<void> _startMiddlemanTrip(
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.trackingFailedTitle),
         content: Text(e is StateError ? e.message : e.toString()),
         actions: [

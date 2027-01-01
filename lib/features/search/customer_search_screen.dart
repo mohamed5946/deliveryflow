@@ -84,7 +84,10 @@ class _CustomerSearchScreenState
     return GlassScaffold(
       appBar: AppBar(title: Text(l10n.searchCustomers)),
       body: Padding(
-        padding: GlassTokens.screenPadding,
+        // v27.42: pushed over the shell — results must end above
+        // the floating nav pill, not under it.
+        padding: EdgeInsets.fromLTRB(16, 16, 16,
+            16 + GlassTokens.navClearanceOf(context)),
         child: Column(
           children: [
             GlassCard(
@@ -295,8 +298,9 @@ class _ResultsList extends ConsumerWidget {
           2 => (l10n.statusToMart, Colors.blue),
           3 => (l10n.statusCompleted, Colors.green),
           // v27.40: a returned order reads yellow, a cancelled one grey.
+          // v27.41: cancelled-returning (6) reads ملغي too.
           4 => (l10n.statusReturned, Colors.amber.shade700),
-          5 => (l10n.statusCancelled, Colors.grey),
+          5 || 6 => (l10n.statusCancelled, Colors.grey),
           _ => (
               l10n.statusPending,
               scheme.onSurface.withValues(alpha: 0.55)

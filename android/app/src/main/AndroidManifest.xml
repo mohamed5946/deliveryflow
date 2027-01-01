@@ -118,6 +118,14 @@
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!-- v27.42: notification ACTION receiver. Without this
+             declaration the «لا» action on the arrival prompt
+             (showsUserInterface: false) broadcasts to a component
+             that does not exist, so the tap was silently dropped
+             and arrival auto-confirmed after the 10s countdown. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

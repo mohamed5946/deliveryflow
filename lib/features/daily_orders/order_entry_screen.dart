@@ -106,13 +106,13 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
   /// opens the existing bulk-count dialog.
   Future<void> _showAddOrderChoice() async {
     final l10n = AppLocalizations.of(context);
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showGlassBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: GlassCard(
+            blur: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -238,7 +238,7 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
     final ctrl = TextEditingController(text: _count > 0 ? '$_count' : '');
     final value = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.bulkCountTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -327,10 +327,9 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
   }
 
   Future<void> _editEntry(OrderEntry entry) async {
-    final result = await showModalBottomSheet<_EntryFormResult>(
+    final result = await showGlassBottomSheet<_EntryFormResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _EntryFormSheet(dateKey: _dateKey, entry: entry),
     );
     if (result == null || !mounted) return;
@@ -352,7 +351,7 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassAlertDialog(
         title: Text(l10n.deleteOrderTitle),
         content: Text(l10n.deleteOrderConfirm),
         actions: [
@@ -645,8 +644,10 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
       2 => (l10n.statusToMart, Colors.blue),
       3 => (l10n.statusCompleted, Colors.green),
       // v27.40: a returned order reads yellow, a cancelled one grey.
+      // v27.41: cancelled-returning (6) reads ملغي too — its return
+      // km joins the out/back line below as it is finalized.
       4 => (l10n.statusReturned, Colors.amber.shade700),
-      5 => (l10n.statusCancelled, Colors.grey),
+      5 || 6 => (l10n.statusCancelled, Colors.grey),
       _ => (l10n.statusPending, scheme.onSurface.withValues(alpha: 0.55)),
     };
 
@@ -888,11 +889,11 @@ class _EntryFormSheetState extends ConsumerState<_EntryFormSheet> {
     final scheme = Theme.of(context).colorScheme;
     final locale = ref.watch(settingsProvider.select((s) => s.languageCode));
     final timeLabel = DateFormat.Hm(locale == 'ar' ? 'ar' : 'en').format(_time);
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    // v27.41: glass sheet body (was opaque scheme.surface).
+    return Glass(
+      blur: true,
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(GlassTokens.radiusL)),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
