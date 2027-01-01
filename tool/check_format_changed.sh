@@ -15,7 +15,9 @@ set -euo pipefail
 
 base="${1:-}"
 if [[ -z "$base" ]]; then
-  if git rev-parse --verify -q origin/main >/dev/null; then
+  if git rev-parse --verify -q origin/v27-41-test >/dev/null; then
+    base=$(git merge-base HEAD origin/v27-41-test)
+  elif git rev-parse --verify -q origin/main >/dev/null; then
     base=$(git merge-base HEAD origin/main)
   else
     base="HEAD~1"

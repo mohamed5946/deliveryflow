@@ -88,10 +88,9 @@ class InviteCodeState {
       'used' || 'redeemed' || 'already_used' => InviteCodeStatus.used,
       'expired' => InviteCodeStatus.expired,
       'none' || 'empty' || 'no_code' => InviteCodeStatus.none,
-      _ =>
-        (json['code'] as String?)?.isNotEmpty == true
-            ? InviteCodeStatus.active
-            : InviteCodeStatus.unknown,
+      _ => (json['code'] as String?)?.isNotEmpty == true
+          ? InviteCodeStatus.active
+          : InviteCodeStatus.unknown,
     };
     return InviteCodeState(
       status: status,
@@ -172,9 +171,9 @@ class InviteGeneratorApi {
   }
 
   Map<String, String> get _headers => {
-    'Authorization': 'Bearer ${ownerKey.trim()}',
-    'Accept': 'application/json',
-  };
+        'Authorization': 'Bearer ${ownerKey.trim()}',
+        'Accept': 'application/json',
+      };
 
   Future<InviteCodeState> current() => _call('GET', '/v1/invite/current');
 

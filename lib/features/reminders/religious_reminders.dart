@@ -1,7 +1,8 @@
 enum ReminderContentType { salawat, istighfar, dhikr, hadith, all }
 
 class ReminderItem {
-  const ReminderItem({required this.id, required this.type, required this.text, this.source});
+  const ReminderItem(
+      {required this.id, required this.type, required this.text, this.source});
   final String id;
   final ReminderContentType type;
   final String text;
@@ -12,10 +13,22 @@ class ReminderItem {
 /// in [ReminderItem.source]. The shipped trial list intentionally contains
 /// no hadith until each text/grade/reference is reviewed.
 const religiousReminderItems = <ReminderItem>[
-  ReminderItem(id: 'salawat-1', type: ReminderContentType.salawat, text: 'صلِّ على النبي ﷺ'),
-  ReminderItem(id: 'istighfar-1', type: ReminderContentType.istighfar, text: 'استغفر الله'),
-  ReminderItem(id: 'dhikr-1', type: ReminderContentType.dhikr, text: 'سبحان الله وبحمده'),
-  ReminderItem(id: 'dhikr-2', type: ReminderContentType.dhikr, text: 'لا حول ولا قوة إلا بالله'),
+  ReminderItem(
+      id: 'salawat-1',
+      type: ReminderContentType.salawat,
+      text: 'صلِّ على النبي ﷺ'),
+  ReminderItem(
+      id: 'istighfar-1',
+      type: ReminderContentType.istighfar,
+      text: 'استغفر الله'),
+  ReminderItem(
+      id: 'dhikr-1',
+      type: ReminderContentType.dhikr,
+      text: 'سبحان الله وبحمده'),
+  ReminderItem(
+      id: 'dhikr-2',
+      type: ReminderContentType.dhikr,
+      text: 'لا حول ولا قوة إلا بالله'),
 ];
 
 class ReligiousReminderSettings {
@@ -51,7 +64,8 @@ class ReligiousReminderScheduler {
     required bool activeOrderOrNavigation,
   }) {
     if (!settings.isOn || !shiftActive || activeOrderOrNavigation) return false;
-    if (settings.pausedUntil != null && now.isBefore(settings.pausedUntil!)) return false;
+    if (settings.pausedUntil != null && now.isBefore(settings.pausedUntil!))
+      return false;
     final last = settings.lastShownAt;
     if (last == null) return true;
     return !now.isBefore(last.add(Duration(minutes: settings.intervalMinutes)));
@@ -59,11 +73,14 @@ class ReligiousReminderScheduler {
 
   ReminderItem? nextItem(ReligiousReminderSettings settings) {
     final pool = religiousReminderItems.where((item) {
-      if (item.type == ReminderContentType.hadith && (item.source == null || item.source!.trim().isEmpty)) return false;
-      return settings.contentType == ReminderContentType.all || item.type == settings.contentType;
+      if (item.type == ReminderContentType.hadith &&
+          (item.source == null || item.source!.trim().isEmpty)) return false;
+      return settings.contentType == ReminderContentType.all ||
+          item.type == settings.contentType;
     }).toList();
     if (pool.isEmpty) return null;
-    final lastIndex = pool.indexWhere((item) => item.id == settings.lastShownId);
+    final lastIndex =
+        pool.indexWhere((item) => item.id == settings.lastShownId);
     return pool[(lastIndex + 1) % pool.length];
   }
 }

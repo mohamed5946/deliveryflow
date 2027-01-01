@@ -543,11 +543,11 @@ class _InviteEntryState extends State<InviteEntry>
             onPressed: _busy
                 ? null
                 : () => _showInfo(
-                    'معنديش كود — أعمل إيه؟',
-                    'الكود بييجي من المشرف أو إدارة الفريق. كلّم '
-                        'المشرف واطلب كود دعوة، وادخله قبل ما تعدي '
-                        '5 دقائق على إصداره.',
-                  ),
+                      'معنديش كود — أعمل إيه؟',
+                      'الكود بييجي من المشرف أو إدارة الفريق. كلّم '
+                          'المشرف واطلب كود دعوة، وادخله قبل ما تعدي '
+                          '5 دقائق على إصداره.',
+                    ),
             child: const Text('معنديش كود — أعمل إيه؟'),
           ),
           const SizedBox(height: 4),
@@ -589,8 +589,7 @@ class _InviteEntryState extends State<InviteEntry>
     final filled = _controllers[index].text.isNotEmpty;
     final focused = _focusNodes[index].hasFocus;
     final status = _result?.status;
-    final errored =
-        status == InviteRedeemStatus.wrong ||
+    final errored = status == InviteRedeemStatus.wrong ||
         status == InviteRedeemStatus.lockout;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 140),
@@ -609,16 +608,16 @@ class _InviteEntryState extends State<InviteEntry>
         color: filled && !errored
             ? null
             : errored
-            ? const Color(0x1FFF453A)
-            : _boxBg,
+                ? const Color(0x1FFF453A)
+                : _boxBg,
         border: Border.all(
           color: errored
               ? _err
               : focused
-              ? _gold
-              : filled
-              ? Colors.transparent
-              : _boxBorder,
+                  ? _gold
+                  : filled
+                      ? Colors.transparent
+                      : _boxBorder,
           width: 2,
         ),
         boxShadow: focused && !errored
@@ -779,48 +778,48 @@ class _InviteEntryState extends State<InviteEntry>
   Widget _banner(InviteRedeemResult result) {
     final (color, icon, title, message) = switch (result.status) {
       InviteRedeemStatus.wrong => (
-        _err,
-        Icons.close_rounded,
-        'الكود غير صحيح',
-        result.attemptsLeft != null
-            ? 'راجع الأرقام وحاول تاني. المحاولات المتبقية: '
+          _err,
+          Icons.close_rounded,
+          'الكود غير صحيح',
+          result.attemptsLeft != null
+              ? 'راجع الأرقام وحاول تاني. المحاولات المتبقية: '
                   '${result.attemptsLeft}.'
-            : 'راجع الأرقام وحاول تاني.',
-      ),
+              : 'راجع الأرقام وحاول تاني.',
+        ),
       InviteRedeemStatus.expired => (
-        _warn,
-        Icons.schedule_rounded,
-        'انتهت صلاحية الكود',
-        'عدّت 5 دقائق على إصدار الكود، فمبقاش ينفع. '
-            'اطلب كود جديد وادخله على طول.',
-      ),
+          _warn,
+          Icons.schedule_rounded,
+          'انتهت صلاحية الكود',
+          'عدّت 5 دقائق على إصدار الكود، فمبقاش ينفع. '
+              'اطلب كود جديد وادخله على طول.',
+        ),
       InviteRedeemStatus.used => (
-        _used,
-        Icons.replay_rounded,
-        'الكود اتستخدم قبل كده',
-        'الكود ده اتفعّل بيه حساب قبل كده ومينفعش يتعاد استخدامه. '
-            'اطلب كود جديد من المشرف.',
-      ),
+          _used,
+          Icons.replay_rounded,
+          'الكود اتستخدم قبل كده',
+          'الكود ده اتفعّل بيه حساب قبل كده ومينفعش يتعاد استخدامه. '
+              'اطلب كود جديد من المشرف.',
+        ),
       InviteRedeemStatus.lockout => (
-        _err,
-        Icons.lock_outline_rounded,
-        'محاولات كتير غلط',
-        'اتقفل الإدخال مؤقتًا لحماية الحساب. استنى '
-            '${_mmss(_lockoutSecondsLeft)} وحاول تاني، أو كلّم المشرف.',
-      ),
+          _err,
+          Icons.lock_outline_rounded,
+          'محاولات كتير غلط',
+          'اتقفل الإدخال مؤقتًا لحماية الحساب. استنى '
+              '${_mmss(_lockoutSecondsLeft)} وحاول تاني، أو كلّم المشرف.',
+        ),
       InviteRedeemStatus.unavailable => (
-        _warn,
-        Icons.wifi_off_rounded,
-        'مقدرناش نتحقق دلوقتي',
-        'في مشكلة في الاتصال، والكود لسه متقيّمش. '
-            'اتأكد من النت وحاول تاني بنفس الكود.',
-      ),
+          _warn,
+          Icons.wifi_off_rounded,
+          'مقدرناش نتحقق دلوقتي',
+          'في مشكلة في الاتصال، والكود لسه متقيّمش. '
+              'اتأكد من النت وحاول تاني بنفس الكود.',
+        ),
       InviteRedeemStatus.success => (
-        _ok,
-        Icons.check_rounded,
-        'تم قبول الكود',
-        'أهلًا بيك في DeliveryFlow.',
-      ),
+          _ok,
+          Icons.check_rounded,
+          'تم قبول الكود',
+          'أهلًا بيك في DeliveryFlow.',
+        ),
     };
     return Container(
       key: const ValueKey('inviteStatusBanner'),

@@ -31,7 +31,7 @@ class InviteGeneratorApp extends StatelessWidget {
 
   /// Injectable for tests: builds the API for a base URL + owner key.
   final InviteGeneratorApi Function(String baseUrl, String ownerKey)?
-  apiFactory;
+      apiFactory;
   final bool enablePolling;
 
   @override
@@ -65,7 +65,7 @@ class GeneratorScreen extends StatefulWidget {
   final GeneratorConfig config;
   final OwnerKeyStore keyStore;
   final InviteGeneratorApi Function(String baseUrl, String ownerKey)?
-  apiFactory;
+      apiFactory;
   final bool enablePolling;
 
   @override
@@ -344,9 +344,8 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
     final status = state?.displayStatus(_now);
     final remaining = state?.remainingSeconds(_now) ?? 0;
     final ttl = state?.effectiveTtlSeconds ?? InviteCodeState.defaultTtlSeconds;
-    final fraction = status == InviteCodeStatus.active
-        ? (remaining / ttl).clamp(0, 1)
-        : 0.0;
+    final fraction =
+        status == InviteCodeStatus.active ? (remaining / ttl).clamp(0, 1) : 0.0;
 
     final (statusColor, statusLabel) = switch (status) {
       InviteCodeStatus.active => (_ok, 'الكود شغال'),
@@ -424,8 +423,8 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                       fraction: fraction.toDouble(),
                       color:
                           remaining <= 30 && status == InviteCodeStatus.active
-                          ? _err
-                          : _blue,
+                              ? _err
+                              : _blue,
                     ),
                   ),
                   Column(

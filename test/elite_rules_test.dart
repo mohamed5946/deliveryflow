@@ -23,8 +23,7 @@ void main() {
       expect(
         RegExp(r'allow[^:]*\bwrite\b').hasMatch(code),
         isFalse,
-        reason:
-            'write = create+update+delete and rules are OR-ed; '
+        reason: 'write = create+update+delete and rules are OR-ed; '
             'list operations explicitly',
       );
     });
