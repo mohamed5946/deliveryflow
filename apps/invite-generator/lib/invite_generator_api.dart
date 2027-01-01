@@ -1,37 +1,48 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
-/// Worker contract (owner-only endpoints):
-///   GET  /v1/invite/current  Authorization: Bearer OWNER_KEY
-///   POST /v1/invite/reset    Authorization: Bearer OWNER_KEY
-/// Both return `{ok, status, code?, expiresAt?, createdAt?, ttlSeconds?}`
-/// where status is `active` / `used` / `expired` / `none`.
+import 'package:crypto/crypto.dart' as crypto;
+
+/// Worker contract (owner-device endpoints):
+///   POST /v1/owner/enroll    {secretHash}  (one device, deploy window)
+///   GET  /v1/invite/current  Authorization: Bearer DEVICE_SECRET
+///   POST /v1/invite/reset    Authorization: Bearer DEVICE_SECRET
 ///
-/// Configuration is build-time only (no secrets in source):
-///   --dart-define=INVITE_API_BASE_URL=https://WORKER_HOST
-///   --dart-define=INVITE_OWNER_KEY=OWNER_KEY   (optional; in-app
-///   entry stored in Android Keystore is preferred — a dart-define
-///   value is embedded in the APK and extractable from it.)
+/// The Worker URL is embedded below (public identifier, not a secret).
+/// There is NO owner key in the APK: on first open the app generates a
+/// device secret, stores it encrypted in Android Keystore, and enrolls
+/// its SHA-256 hash with the Worker. Mohamed just opens the app.
+const String kInviteApiBaseUrl =
+    'https://deliveryflow-invite-trial.PENDING.workers.dev';
+
 class GeneratorConfig {
-  const GeneratorConfig({required this.baseUrl, required this.ownerKey});
+  const GeneratorConfig({this.baseUrl = kInviteApiBaseUrl});
 
   static const GeneratorConfig fromEnvironment = GeneratorConfig(
-    baseUrl: String.fromEnvironment('INVITE_API_BASE_URL'),
-    ownerKey: String.fromEnvironment('INVITE_OWNER_KEY'),
+    baseUrl: String.fromEnvironment(
+      'INVITE_API_BASE_URL',
+      defaultValue: kInviteApiBaseUrl,
+    ),
   );
 
   final String baseUrl;
-  final String ownerKey;
 
   bool get hasBaseUrl {
     final uri = Uri.tryParse(baseUrl.trim());
     return uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty;
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        !uri.host.toLowerCase().contains('pending');
   }
+}
 
-  bool get hasOwnerKey => ownerKey.trim().isNotEmpty;
+/// Generates a fresh 256-bit device secret (base64url, no padding).
+String generateDeviceSecret() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+  return base64UrlEncode(bytes).replaceAll('=', '');
 }
 
 enum InviteCodeStatus { active, used, expired, none, unknown }
@@ -134,21 +145,24 @@ class GeneratorApiException implements Exception {
 typedef JsonTransport = Future<({int status, String body})> Function(
   String method,
   Uri uri,
-  Map<String, String> headers,
-);
+  Map<String, String> headers, [
+  String? body,
+]);
 
 Future<({int status, String body})> _ioTransport(
   String method,
   Uri uri,
-  Map<String, String> headers,
-) async {
+  Map<String, String> headers, [
+  String? body,
+]) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
     final request = await client.openUrl(method, uri);
     headers.forEach(request.headers.set);
+    if (body != null) request.write(body);
     final response = await request.close().timeout(const Duration(seconds: 12));
-    final body = await response.transform(utf8.decoder).join();
-    return (status: response.statusCode, body: body);
+    final responseBody = await response.transform(utf8.decoder).join();
+    return (status: response.statusCode, body: responseBody);
   } finally {
     client.close(force: true);
   }
@@ -157,12 +171,12 @@ Future<({int status, String body})> _ioTransport(
 class InviteGeneratorApi {
   InviteGeneratorApi({
     required this.baseUrl,
-    required this.ownerKey,
+    required this.deviceSecret,
     JsonTransport? transport,
   }) : _transport = transport ?? _ioTransport;
 
   final String baseUrl;
-  final String ownerKey;
+  final String deviceSecret;
   final JsonTransport _transport;
 
   Uri _uri(String path) {
@@ -171,24 +185,45 @@ class InviteGeneratorApi {
   }
 
   Map<String, String> get _headers => {
-        'Authorization': 'Bearer ${ownerKey.trim()}',
+        'Authorization': 'Bearer ${deviceSecret.trim()}',
         'Accept': 'application/json',
       };
+
+  /// Enrolls this device's secret hash (one device only, deploy window).
+  /// Returns true when enrolled or already the enrolled device.
+  Future<bool> enroll() async {
+    final hash =
+        crypto.sha256.convert(utf8.encode(deviceSecret.trim())).toString();
+    try {
+      final response = await _transport(
+        'POST',
+        _uri('/v1/owner/enroll'),
+        const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        jsonEncode({'secretHash': hash}),
+      );
+      return response.status >= 200 && response.status < 300;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<InviteCodeState> current() => _call('GET', '/v1/invite/current');
 
   Future<InviteCodeState> reset() => _call('POST', '/v1/invite/reset');
 
   Future<InviteCodeState> _call(String method, String path) async {
-    if (ownerKey.trim().isEmpty) {
-      throw const GeneratorApiException('مفتاح المالك مش متظبط.');
+    if (deviceSecret.trim().isEmpty) {
+      throw const GeneratorApiException('الجهاز لسه مش متسجل.');
     }
     final ({int status, String body}) response;
     try {
       response = await _transport(method, _uri(path), _headers);
     } catch (_) {
       throw const GeneratorApiException(
-        'مقدرناش نوصل للسيرفر. اتأكد من النت ومن عنوان السيرفر.',
+        'مقدرناش نوصل للسيرفر. اتأكد من النت وحاول تاني.',
       );
     }
     Map<String, dynamic> json = const {};
@@ -200,7 +235,7 @@ class InviteGeneratorApi {
     }
     if (response.status == 401 || response.status == 403) {
       throw GeneratorApiException(
-        'مفتاح المالك غير صحيح أو مش مصرح له.',
+        'الجهاز ده مش مصرح له يجيب أكواد.',
         httpStatus: response.status,
       );
     }

@@ -65,6 +65,22 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // Stable ELITE TRIAL signing (CI secret): every trial APK is signed
+    // with the same trial key so new trial builds install OVER the
+    // previous trial build without uninstall. Never used for release.
+    val trialKeystore = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
+    val trialPassword = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
+    if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
+        signingConfigs {
+            create("eliteTrial") {
+                storeFile = file(trialKeystore)
+                storePassword = trialPassword
+                keyAlias = "elite-trial"
+                keyPassword = trialPassword
+            }
+        }
+    }
+
     // Register the release signing config only when CI supplied the key.
     if (hasReleaseKey) {
         signingConfigs {
@@ -123,6 +139,11 @@ android {
     }
 
     buildTypes {
+        profile {
+            // Trial APKs: stable trial key when CI provides it.
+            signingConfig = signingConfigs.findByName("eliteTrial")
+                ?: signingConfigs.getByName("debug")
+        }
         release {
             // R8 runs by default in release builds on AGP 9. Keep the Gson /
             // flutter_local_notifications rules so scheduled notifications

@@ -3,15 +3,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Trial/staging invite endpoint configuration.
+/// Invite endpoint configuration.
 ///
-/// Set at build time only, e.g.:
-///   flutter build apk --dart-define=INVITE_API_BASE_URL=https://WORKER_HOST
-///
-/// When unset (the default, including every production build that does
-/// not pass the define) [isConfigured] is false and the registration
-/// gate keeps its existing local verification unchanged — no network
-/// call is made and no behaviour changes.
+/// The trial Worker URL is embedded (public identifier, not a secret)
+/// and used automatically in ELITE_TRIAL builds — no manual server
+/// entry anywhere. Production builds keep the existing local gate
+/// unless INVITE_API_BASE_URL is explicitly passed at build time.
+const String kTrialInviteApiBaseUrl =
+    'https://deliveryflow-invite-trial.PENDING.workers.dev';
+
 class InviteApiConfig {
   const InviteApiConfig(this.baseUrl);
 
@@ -20,8 +20,12 @@ class InviteApiConfig {
     'INVITE_API_BASE_URL',
   );
 
+  static const bool _eliteTrial = bool.fromEnvironment('ELITE_TRIAL');
+
   static const InviteApiConfig fromEnvironment = InviteApiConfig(
-    _fromEnvironment,
+    _fromEnvironment != ''
+        ? _fromEnvironment
+        : (_eliteTrial ? kTrialInviteApiBaseUrl : ''),
   );
 
   final String baseUrl;
@@ -29,8 +33,9 @@ class InviteApiConfig {
   bool get isConfigured {
     final uri = Uri.tryParse(baseUrl.trim());
     return uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty;
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        !uri.host.toLowerCase().contains('pending');
   }
 
   Uri redeemUri() {

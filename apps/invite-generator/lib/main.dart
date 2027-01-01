@@ -16,8 +16,8 @@ void main() {
 ///
 /// Shows the current 6-digit invite code with a 5-minute countdown
 /// ring/bar and its status (active / used / expired), and can reset
-/// (issue a fresh code), copy, or share it. Talks only to the Worker
-/// owner endpoints; no code is generated on-device.
+/// (issue a fresh code), copy, or share it. Zero setup: the Worker URL
+/// is embedded and the device enrolls itself on first open.
 class InviteGeneratorApp extends StatelessWidget {
   const InviteGeneratorApp({
     super.key,
@@ -31,7 +31,7 @@ class InviteGeneratorApp extends StatelessWidget {
   final OwnerKeyStore keyStore;
 
   /// Injectable for tests: builds the API for a base URL + owner key.
-  final InviteGeneratorApi Function(String baseUrl, String ownerKey)?
+  final InviteGeneratorApi Function(String baseUrl, String deviceSecret)?
       apiFactory;
   final bool enablePolling;
 
@@ -65,7 +65,7 @@ class GeneratorScreen extends StatefulWidget {
 
   final GeneratorConfig config;
   final OwnerKeyStore keyStore;
-  final InviteGeneratorApi Function(String baseUrl, String ownerKey)?
+  final InviteGeneratorApi Function(String baseUrl, String deviceSecret)?
       apiFactory;
   final bool enablePolling;
 
@@ -85,32 +85,25 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
   static const _warn = Color(0xFFB57E00);
   static const _used = Color(0xFF7C4DBE);
 
-  final _urlController = TextEditingController();
-  final _keyController = TextEditingController();
-  bool _keyVisible = false;
   bool _loading = false;
   bool _ready = false;
-  String _ownerKey = '';
+  String _deviceSecret = '';
   InviteCodeState? _state;
   String? _error;
   Timer? _tick;
   Timer? _poll;
   DateTime _now = DateTime.now();
 
-  bool get _keyFromDefine => widget.config.hasOwnerKey;
-  String get _baseUrl => _urlController.text.trim();
-  bool get _configured =>
-      GeneratorConfig(baseUrl: _baseUrl, ownerKey: _ownerKey).hasBaseUrl &&
-      _ownerKey.trim().isNotEmpty;
+  String get _baseUrl => widget.config.baseUrl;
+  bool get _configured => widget.config.hasBaseUrl && _deviceSecret.isNotEmpty;
 
   InviteGeneratorApi get _api =>
-      widget.apiFactory?.call(_baseUrl, _ownerKey) ??
-      InviteGeneratorApi(baseUrl: _baseUrl, ownerKey: _ownerKey);
+      widget.apiFactory?.call(_baseUrl, _deviceSecret) ??
+      InviteGeneratorApi(baseUrl: _baseUrl, deviceSecret: _deviceSecret);
 
   @override
   void initState() {
     super.initState();
-    _urlController.text = widget.config.baseUrl;
     _init();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -132,23 +125,24 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
   }
 
   Future<void> _init() async {
-    if (_keyFromDefine) {
-      _ownerKey = widget.config.ownerKey;
-    } else {
-      _ownerKey = (await widget.keyStore.read()) ?? '';
-      if (_ownerKey.isNotEmpty) _keyController.text = _ownerKey;
+    _deviceSecret = (await widget.keyStore.read()) ?? '';
+    if (_deviceSecret.isEmpty) {
+      _deviceSecret = generateDeviceSecret();
+      await widget.keyStore.write(_deviceSecret);
     }
     if (!mounted) return;
     setState(() => _ready = true);
-    if (_configured) await _refresh();
+    if (_configured) {
+      // First open on Mohamed's phone: enroll this device, then show code.
+      await _api.enroll();
+      await _refresh();
+    }
   }
 
   @override
   void dispose() {
     _tick?.cancel();
     _poll?.cancel();
-    _urlController.dispose();
-    _keyController.dispose();
     super.dispose();
   }
 
@@ -167,6 +161,10 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
         _now = DateTime.now();
       });
     } on GeneratorApiException catch (e) {
+      if (e.isUnauthorized && await _api.enroll()) {
+        if (mounted) setState(() => _loading = false);
+        return _refresh(silent: silent);
+      }
       if (!mounted) return;
       setState(() => _error = e.message);
     } finally {
@@ -277,33 +275,6 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
     }
   }
 
-  Future<void> _saveSettings() async {
-    final key = _keyController.text.trim();
-    if (!_keyFromDefine) {
-      if (key.isEmpty) {
-        await widget.keyStore.clear();
-      } else {
-        await widget.keyStore.write(key);
-      }
-      _ownerKey = key;
-    }
-    if (!mounted) return;
-    setState(() => _error = null);
-    _snack('اتحفظت الإعدادات على الجهاز.');
-    await _refresh();
-  }
-
-  Future<void> _clearKey() async {
-    await widget.keyStore.clear();
-    if (!mounted) return;
-    setState(() {
-      _ownerKey = '';
-      _keyController.clear();
-      _state = null;
-    });
-    _snack('اتمسح مفتاح المالك من الجهاز.');
-  }
-
   String? get _shareableCode {
     final state = _state;
     if (state == null) return null;
@@ -362,8 +333,6 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                   const _TrialBanner(),
                   const SizedBox(height: 16),
                   _codeCard(),
-                  const SizedBox(height: 16),
-                  _settingsCard(),
                 ],
               ),
             ),
@@ -413,7 +382,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
       InviteCodeStatus.used => (_used, 'الكود اتستخدم'),
       InviteCodeStatus.expired => (_warn, 'الكود انتهت صلاحيته'),
       InviteCodeStatus.none => (_muted, 'مفيش كود حاليًا'),
-      _ => (_muted, _configured ? 'لسه مجبناش الحالة' : 'مش متظبط'),
+      _ => (_muted, _configured ? 'بنجيب الكود…' : 'الخدمة لسه بتتجهز'),
     };
 
     return Container(
@@ -560,7 +529,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
           if (!_configured && _ready) ...[
             const SizedBox(height: 14),
             const Text(
-              'ظبط عنوان السيرفر ومفتاح المالك تحت، وبعدين اضغط «حفظ وجلب الكود».',
+              'خدمة الأكواد لسه بتتجهز. أول ما تشتغل، الكود هيظهر هنا لوحده من غير أي إعدادات.',
               style: TextStyle(color: _muted, height: 1.7),
             ),
           ],
@@ -672,100 +641,6 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
     );
   }
 
-  Widget _settingsCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(28),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'إعدادات الاتصال',
-            style: TextStyle(
-              color: _ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('baseUrlField'),
-            controller: _urlController,
-            keyboardType: TextInputType.url,
-            textDirection: TextDirection.ltr,
-            decoration: const InputDecoration(
-              labelText: 'عنوان السيرفر (INVITE_API_BASE_URL)',
-              hintText: 'https://…workers.dev',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_keyFromDefine)
-            const Row(
-              children: [
-                Icon(Icons.lock_outline_rounded, color: _muted, size: 20),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'مفتاح المالك جاي من إعدادات البناء '
-                    '(--dart-define) ومش بيتحفظ على الجهاز.',
-                    style: TextStyle(color: _muted, height: 1.6),
-                  ),
-                ),
-              ],
-            )
-          else
-            TextField(
-              key: const ValueKey('ownerKeyField'),
-              controller: _keyController,
-              obscureText: !_keyVisible,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: 'مفتاح المالك',
-                helperText:
-                    'بيتحفظ مشفّر بمفتاح Android Keystore على الجهاز ده بس.',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  onPressed: () => setState(() => _keyVisible = !_keyVisible),
-                  icon: Icon(
-                    _keyVisible
-                        ? Icons.visibility_off_rounded
-                        : Icons.visibility_rounded,
-                  ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              key: const ValueKey('saveButton'),
-              onPressed: _loading ? null : _saveSettings,
-              style: FilledButton.styleFrom(
-                backgroundColor: _blue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: const Text(
-                'حفظ وجلب الكود',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-              ),
-            ),
-          ),
-          if (!_keyFromDefine && _ownerKey.isNotEmpty)
-            TextButton(
-              onPressed: _clearKey,
-              child: const Text('مسح مفتاح المالك من الجهاز'),
-            ),
-        ],
-      ),
-    );
-  }
-
   static String _mmss(int seconds) {
     final m = (seconds ~/ 60).toString().padLeft(2, '0');
     final s = (seconds % 60).toString().padLeft(2, '0');
@@ -845,8 +720,7 @@ class _TrialBanner extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'نسخة تجربة: الأكواد الحية هتشتغل بعد نشر خدمة Cloudflare. '
-              'حاليًا صفحة إدخال الكود في DeliveryFlow بتتحقق محليًا للمحاكاة فقط.',
+              'نسخة تجربة للمالك فقط: افتح البرنامج وهتلاقي كود دعوة حي صالح 5 دقائق، من غير أي إعدادات.',
               style: TextStyle(
                 color: Color(0xFF4A3700),
                 height: 1.6,

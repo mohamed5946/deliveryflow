@@ -45,3 +45,27 @@ test('reset revokes old code', async () => {
   assert.equal((await s.redeem(2000, pepper, first.code, 'device-a')).ok, false);
   assert.equal((await s.redeem(2000, pepper, second.code, 'device-a')).ok, true);
 });
+
+test('owner current re-displays same active code, stored encrypted only', async () => {
+  const s = new InviteState();
+  const first = await s.ensureCurrent(1000, pepper, () => 424242);
+  const again = await s.ensureCurrent(2000, pepper, () => 999999);
+  assert.equal(again.code, '424242');
+  assert.equal(again.created, false);
+  assert.equal(JSON.stringify(s.toJSON()).includes('424242'), false);
+  const restored = new InviteState(JSON.parse(JSON.stringify(s.toJSON())));
+  assert.equal((await restored.ensureCurrent(3000, pepper)).code, '424242');
+  assert.equal(first.expiresAt, again.expiresAt);
+});
+
+test('one owner device enrolls by secret hash, second is refused', async () => {
+  const s = new InviteState();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('device-secret-a'));
+  const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  assert.equal((await s.enrollOwner(1000, hash)).ok, true);
+  assert.equal(await s.isOwnerDevice('device-secret-a'), true);
+  assert.equal(await s.isOwnerDevice('device-secret-b'), false);
+  assert.equal((await s.enrollOwner(2000, hash)).ok, false);
+  s.resetOwnerDevice(3000);
+  assert.equal(await s.isOwnerDevice('device-secret-a'), false);
+});

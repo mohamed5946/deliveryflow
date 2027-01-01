@@ -92,7 +92,18 @@ jobs:
       # Trial build: profile mode (AOT, near-release performance,
       # debug signing — no keystore involved), eliteTrial flavor
       # (labelled, installs beside production), arm64-v8a only.
+
+      - name: Restore stable trial signing key (install-over upgrades)
+        env:
+          ELITE_TRIAL_KEYSTORE_B64: ${{ secrets.ELITE_TRIAL_KEYSTORE_B64 }}
+        run: |
+          test -n "$ELITE_TRIAL_KEYSTORE_B64"
+          printf '%s' "$ELITE_TRIAL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/elite-trial.keystore"
+          echo "ELITE_TRIAL_KEYSTORE_PATH=$RUNNER_TEMP/elite-trial.keystore" >> "$GITHUB_ENV"
+
       - name: Build elite trial APK (profile, arm64-v8a only)
+        env:
+          ELITE_TRIAL_KEYSTORE_PASSWORD: ${{ secrets.ELITE_TRIAL_KEYSTORE_PASSWORD }}
         run: >-
           flutter build apk --profile --flavor eliteTrial
           --target-platform android-arm64 --split-per-abi
@@ -110,6 +121,7 @@ jobs:
           fi
           bash tool/check_apk_size.sh "$apk"
           cp "$apk" deliveryflow-elite-trial-arm64.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs deliveryflow-elite-trial-arm64.apk | grep "certificate SHA-256"
 
       # Artifact ONLY — never a GitHub Release, never the updater
       # manifest. Short retention; Mohamed downloads it for trial.
@@ -156,7 +168,18 @@ jobs:
       - name: Test generator
         run: flutter test
 
+
+      - name: Restore stable trial signing key (install-over upgrades)
+        env:
+          ELITE_TRIAL_KEYSTORE_B64: ${{ secrets.ELITE_TRIAL_KEYSTORE_B64 }}
+        run: |
+          test -n "$ELITE_TRIAL_KEYSTORE_B64"
+          printf '%s' "$ELITE_TRIAL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/elite-trial.keystore"
+          echo "ELITE_TRIAL_KEYSTORE_PATH=$RUNNER_TEMP/elite-trial.keystore" >> "$GITHUB_ENV"
+
       - name: Build generator trial APK (profile, arm64-v8a only)
+        env:
+          ELITE_TRIAL_KEYSTORE_PASSWORD: ${{ secrets.ELITE_TRIAL_KEYSTORE_PASSWORD }}
         run: >-
           flutter build apk --profile
           --target-platform android-arm64 --split-per-abi
@@ -176,6 +199,7 @@ jobs:
           grep -q "package: name='com.valor.invite_generator.trial'" /tmp/generator-badging.txt
           grep -q "application-label:'DF Invite TRIAL'" /tmp/generator-badging.txt
           cp "$apk" "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk" | grep "certificate SHA-256"
           sha256sum "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
           stat -c 'bytes=%s' "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
 

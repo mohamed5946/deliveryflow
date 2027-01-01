@@ -704,46 +704,50 @@ class _InviteEntryState extends State<InviteEntry>
               ]
             : const [
                 BoxShadow(
-                  color: Color(0x1F1D4ED8),
-                  blurRadius: 0,
-                  offset: Offset(0, 4),
+                  color: Color(0x241D4ED8),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
                 ),
               ],
       ),
-      child: TextField(
-        key: ValueKey('inviteBox-$index'),
-        controller: _controllers[index],
-        focusNode: _focusNodes[index],
-        enabled: _inputEnabled,
-        keyboardType: TextInputType.number,
-        textAlign: TextAlign.center,
-        autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
-        style: TextStyle(
-          fontSize: 27,
-          fontWeight: FontWeight.w900,
-          color: filled && !errored ? Colors.white : _deep,
+      child: Center(
+        child: TextField(
+          key: ValueKey('inviteBox-$index'),
+          controller: _controllers[index],
+          focusNode: _focusNodes[index],
+          enabled: _inputEnabled,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          textAlignVertical: TextAlignVertical.center,
+          autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
+          style: TextStyle(
+            fontSize: 27,
+            height: 1.0,
+            fontWeight: FontWeight.w900,
+            color: filled && !errored ? Colors.white : _deep,
+          ),
+          showCursor: false,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            filled: false,
+            isCollapsed: true,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
+          ),
+          onTap: () {
+            // Sequential fill: tapping ahead jumps to the first empty box.
+            final firstEmpty = _controllers.indexWhere((c) => c.text.isEmpty);
+            if (firstEmpty != -1 && index > firstEmpty) {
+              _focusBox(firstEmpty);
+            }
+          },
+          onChanged: (value) => _onBoxChanged(index, value),
         ),
-        showCursor: false,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          filled: false,
-          isCollapsed: true,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          disabledBorder: InputBorder.none,
-          errorBorder: InputBorder.none,
-          focusedErrorBorder: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        onTap: () {
-          // Sequential fill: tapping ahead jumps to the first empty box.
-          final firstEmpty = _controllers.indexWhere((c) => c.text.isEmpty);
-          if (firstEmpty != -1 && index > firstEmpty) {
-            _focusBox(firstEmpty);
-          }
-        },
-        onChanged: (value) => _onBoxChanged(index, value),
       ),
     );
   }

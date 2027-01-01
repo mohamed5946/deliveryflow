@@ -1,17 +1,18 @@
 name: invite_generator
 description: "DeliveryFlow invite code generator (owner only, trial/staging)."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.6.0
   flutter: ">=3.35.0"
 
-# No third-party dependencies: HTTP via dart:io, owner-key storage via
-# Android Keystore (platform channel), share via Android intent.
+# HTTP via dart:io, device-secret storage via Android Keystore
+# (platform channel), share via Android intent, SHA-256 via crypto.
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:

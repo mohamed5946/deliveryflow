@@ -27,26 +27,75 @@ export function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64 = (text) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+// The active code is stored AES-GCM-encrypted (key derived from the
+// server pepper) so the owner app can re-display it after a restart,
+// while redeem still compares HMAC hashes. Plaintext never persists.
+async function codeKey(pepper) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`code-enc:${pepper}`));
+  return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function encryptCode(pepper, code) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await codeKey(pepper), new TextEncoder().encode(code));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function decryptCode(pepper, enc) {
+  if (!enc) return null;
+  try {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(enc.iv) }, await codeKey(pepper), unb64(enc.ct));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}
+
 export class InviteState {
   constructor(data = {}) {
-    this.current = data.current || null; // {hash, createdAt, expiresAt, status}
+    this.current = data.current || null; // {hash, enc, createdAt, expiresAt, status}
     this.attempts = data.attempts || {}; // keyHash -> {count, lockedUntil, windowStart}
     this.audit = data.audit || [];
+    this.ownerDevice = data.ownerDevice || null; // {secretHash, enrolledAt}
   }
-  toJSON() { return { current: this.current, attempts: this.attempts, audit: this.audit.slice(-200) }; }
+  toJSON() { return { current: this.current, attempts: this.attempts, audit: this.audit.slice(-200), ownerDevice: this.ownerDevice }; }
+
+  // One-device owner enrollment (TOFU during a short deploy window):
+  // the generator app generates a device secret, stores it in Android
+  // Keystore, and enrolls its SHA-256 hash here. The secret itself is
+  // never stored server-side, in the APK, or in chat/logs.
+  async enrollOwner(now, secretHash) {
+    if (this.ownerDevice) return { ok: false, status: 'already_enrolled' };
+    this.ownerDevice = { secretHash, enrolledAt: now };
+    this.log('owner_enrolled', now);
+    return { ok: true, status: 'enrolled' };
+  }
+  async isOwnerDevice(secret) {
+    if (!this.ownerDevice || !secret) return false;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+    const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    return timingSafeEqual(hash, this.ownerDevice.secretHash);
+  }
+  resetOwnerDevice(now) {
+    this.ownerDevice = null;
+    this.log('owner_device_reset', now);
+    return { ok: true, status: 'reset' };
+  }
   log(event, at, meta = {}) { this.audit.push({ event, at, ...meta }); this.audit = this.audit.slice(-200); }
 
   async ensureCurrent(now, pepper, randomInt) {
     if (this.current && this.current.status === 'active' && now < this.current.expiresAt) {
-      return { created: false, code: null, expiresAt: this.current.expiresAt, status: 'active' };
+      const code = await decryptCode(pepper, this.current.enc);
+      if (code) return { created: false, code, createdAt: this.current.createdAt, expiresAt: this.current.expiresAt, status: 'active' };
+      // Legacy hash-only record: cannot re-display, rotate to a fresh code.
+      this.current.status = 'expired'; this.log('rotated_unreadable', now);
     }
     if (this.current && this.current.status === 'active' && now >= this.current.expiresAt) {
       this.current.status = 'expired'; this.log('expired', now);
     }
     const code = generateCode(randomInt);
-    this.current = { hash: await hmacHex(pepper, code), createdAt: now, expiresAt: now + INVITE_TTL_MS, status: 'active' };
+    this.current = { hash: await hmacHex(pepper, code), enc: await encryptCode(pepper, code), createdAt: now, expiresAt: now + INVITE_TTL_MS, status: 'active' };
     this.log('generated', now);
-    return { created: true, code, expiresAt: this.current.expiresAt, status: 'active' };
+    return { created: true, code, createdAt: now, expiresAt: this.current.expiresAt, status: 'active' };
   }
 
   async reset(now, pepper, randomInt) {

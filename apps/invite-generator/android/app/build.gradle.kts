@@ -27,11 +27,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // Stable ELITE TRIAL signing (CI secret, same key as DeliveryFlow
+    // trial): new builds install OVER previous trial builds.
+    val trialKeystore = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
+    val trialPassword = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
+    if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
+        signingConfigs {
+            create("eliteTrial") {
+                storeFile = file(trialKeystore)
+                storePassword = trialPassword
+                keyAlias = "elite-trial"
+                keyPassword = trialPassword
+            }
+        }
+    }
+
     buildTypes {
+        profile {
+            signingConfig = signingConfigs.findByName("eliteTrial")
+                ?: signingConfigs.getByName("debug")
+        }
         release {
-            // Trial build only: debug signing. Give this app its own
-            // release keystore before any wider distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("eliteTrial")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }
