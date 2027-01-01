@@ -1,7 +1,7 @@
 name: invite_generator
 description: "DeliveryFlow invite code generator (owner only, trial/staging)."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.6.0

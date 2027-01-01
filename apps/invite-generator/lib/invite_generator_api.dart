@@ -15,7 +15,7 @@ import 'package:crypto/crypto.dart' as crypto;
 /// device secret, stores it encrypted in Android Keystore, and enrolls
 /// its SHA-256 hash with the Worker. Mohamed just opens the app.
 const String kInviteApiBaseUrl =
-    'https://deliveryflow-invite-trial.PENDING.workers.dev';
+    'https://deliveryflow-invite-trial.mohqwe2004.workers.dev';
 
 class GeneratorConfig {
   const GeneratorConfig({this.baseUrl = kInviteApiBaseUrl});

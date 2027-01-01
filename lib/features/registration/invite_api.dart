@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 /// entry anywhere. Production builds keep the existing local gate
 /// unless INVITE_API_BASE_URL is explicitly passed at build time.
 const String kTrialInviteApiBaseUrl =
-    'https://deliveryflow-invite-trial.PENDING.workers.dev';
+    'https://deliveryflow-invite-trial.mohqwe2004.workers.dev';
 
 class InviteApiConfig {
   const InviteApiConfig(this.baseUrl);
