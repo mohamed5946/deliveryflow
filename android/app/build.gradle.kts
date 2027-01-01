@@ -73,7 +73,7 @@ android {
     // previous trial build without uninstall. Never used for release.
     if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
         signingConfigs {
-            create("eliteTrial") {
+            getByName("debug") {
                 storeFile = file(trialKeystore)
                 storePassword = trialPassword
                 keyAlias = "elite-trial"
@@ -140,11 +140,6 @@ android {
     }
 
     buildTypes {
-        profile {
-            // Trial APKs: stable trial key when CI provides it.
-            signingConfig = signingConfigs.findByName("eliteTrial")
-                ?: signingConfigs.getByName("debug")
-        }
         release {
             // R8 runs by default in release builds on AGP 9. Keep the Gson /
             // flutter_local_notifications rules so scheduled notifications

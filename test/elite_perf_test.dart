@@ -245,7 +245,7 @@ void main() {
       expect(gradle, contains('fail-closed'));
       // Profile (trial) may fall back to debug only when the stable
       // trial key is absent; release signing stays fail-closed.
-      expect(gradle, contains('findByName("eliteTrial")'));
+      expect(gradle, contains('ELITE_TRIAL_KEYSTORE_PATH'));
       expect(gradle, contains('signingConfig = if (hasReleaseKey)'));
       expect(gradle, contains('Release build refused'));
     });

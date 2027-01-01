@@ -34,7 +34,7 @@ android {
     // trial): new builds install OVER previous trial builds.
     if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
         signingConfigs {
-            create("eliteTrial") {
+            getByName("debug") {
                 storeFile = file(trialKeystore)
                 storePassword = trialPassword
                 keyAlias = "elite-trial"
@@ -44,13 +44,8 @@ android {
     }
 
     buildTypes {
-        profile {
-            signingConfig = signingConfigs.findByName("eliteTrial")
-                ?: signingConfigs.getByName("debug")
-        }
         release {
-            signingConfig = signingConfigs.findByName("eliteTrial")
-                ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
