@@ -252,7 +252,7 @@ void main() {
       expect(gradle, contains('create("eliteTrial")'));
       expect(gradle, contains('applicationIdSuffix = ".elitetrial"'));
       expect(gradle, contains('DeliveryFlow ELITE TRIAL'));
-      expect(gradle, contains('abiFilters += "arm64-v8a"'));
+      expect(eliteCi, contains('--split-per-abi'));
       expect(
         File('pubspec.yaml').readAsStringSync(),
         contains('default-flavor: prod'),

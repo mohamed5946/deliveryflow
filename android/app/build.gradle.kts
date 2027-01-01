@@ -117,9 +117,8 @@ android {
             applicationIdSuffix = ".elitetrial"
             versionNameSuffix = "-elite-trial"
             manifestPlaceholders["appLabel"] = "DeliveryFlow ELITE TRIAL"
-            ndk {
-                abiFilters += "arm64-v8a"
-            }
+            // ABI split is selected by CI (--split-per-abi + arm64 artifact);
+            // ndk abiFilters conflicts with Flutter splits.
         }
     }
 
