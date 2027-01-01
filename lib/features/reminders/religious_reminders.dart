@@ -10,8 +10,7 @@ class ReminderItem {
 }
 
 /// Verified-source gate: hadith items must carry collection/number/reference
-/// in [ReminderItem.source]. The shipped trial list intentionally contains
-/// no hadith until each text/grade/reference is reviewed.
+/// in [ReminderItem.source].
 const religiousReminderItems = <ReminderItem>[
   ReminderItem(
       id: 'salawat-1',
@@ -25,6 +24,12 @@ const religiousReminderItems = <ReminderItem>[
       id: 'dhikr-1',
       type: ReminderContentType.dhikr,
       text: 'سبحان الله وبحمده'),
+  ReminderItem(
+      id: 'hadith-subhanallah-wa-bihamdih',
+      type: ReminderContentType.hadith,
+      text: 'سبحان الله وبحمده، سبحان الله العظيم',
+      source:
+          'متفق عليه: صحيح البخاري 6406 و6682، صحيح مسلم 2694؛ https://dorar.net/h/78xTy5F6/osoul'),
   ReminderItem(
       id: 'dhikr-2',
       type: ReminderContentType.dhikr,

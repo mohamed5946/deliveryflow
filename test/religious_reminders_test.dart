@@ -43,9 +43,11 @@ void main() {
     expect(scheduler.nextItem(settings)?.id, 'istighfar-1');
   });
 
-  test('hadith pool is gated until verified source content exists', () {
+  test('hadith pool only returns verified source content', () {
     const settings = ReligiousReminderSettings(
         enabled: true, contentType: ReminderContentType.hadith);
-    expect(scheduler.nextItem(settings), isNull);
+    expect(scheduler.nextItem(settings)?.text,
+        'سبحان الله وبحمده، سبحان الله العظيم');
+    expect(scheduler.nextItem(settings)?.source, contains('صحيح البخاري'));
   });
 }
