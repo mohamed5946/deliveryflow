@@ -12,7 +12,11 @@ test('generates 6 digit code valid exactly five minutes and burns on use', async
   assert.equal(JSON.stringify(s.toJSON()).includes('012345'), false);
   const redeemed = await s.redeem(2000, pepper, '012345', 'device-a');
   assert.equal(redeemed.ok, true);
+  assert.equal(redeemed.status, 'success');
   assert.equal(s.status(2000).status, 'used');
+  const reused = await s.redeem(2001, pepper, '012345', 'device-a');
+  assert.equal(reused.ok, false);
+  assert.equal(reused.status, 'used');
   const fresh = await s.ensureCurrent(2001, pepper, () => 654321);
   assert.equal(fresh.code, '654321');
 });

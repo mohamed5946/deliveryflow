@@ -36,6 +36,13 @@ void main() {
         ).status,
         InviteRedeemStatus.success,
       );
+      expect(
+        InviteRedeemResult.fromResponse(
+          200,
+          jsonEncode({'ok': true, 'status': 'redeemed'}),
+        ).status,
+        InviteRedeemStatus.success,
+      );
       final wrong = InviteRedeemResult.fromResponse(
         200,
         jsonEncode({'ok': false, 'status': 'wrong', 'attemptsLeft': 2}),

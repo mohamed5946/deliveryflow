@@ -111,16 +111,19 @@ export class InviteState {
       this.attempts[keyHash] = rec;
       return { ok: false, status: 'locked', retryAfterSeconds: Math.ceil((rec.lockedUntil - now) / 1000), attemptsLeft: 0 };
     }
+    const candidate = await hmacHex(pepper, String(code || ''));
+    if (this.current?.status === 'used' && timingSafeEqual(candidate, this.current.hash)) {
+      return { ok: false, status: 'used', attemptsLeft: MAX_ATTEMPTS - rec.count };
+    }
     if (!this.current || this.current.status !== 'active' || now >= this.current.expiresAt) {
       if (this.current?.status === 'active') { this.current.status = 'expired'; this.log('expired', now); }
       return { ok: false, status: 'expired', attemptsLeft: MAX_ATTEMPTS - rec.count };
     }
-    const candidate = await hmacHex(pepper, String(code || ''));
     if (timingSafeEqual(candidate, this.current.hash)) {
       this.current.status = 'used'; this.current.usedAt = now;
       delete this.attempts[keyHash];
       this.log('redeemed', now);
-      return { ok: true, status: 'redeemed' };
+      return { ok: true, status: 'success' };
     }
     rec.count += 1;
     if (rec.count >= MAX_ATTEMPTS) { rec.lockedUntil = now + LOCKOUT_MS; rec.count = 0; this.log('locked', now); }

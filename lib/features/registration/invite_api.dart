@@ -99,6 +99,7 @@ class InviteRedeemResult {
       case 'success':
       case 'accepted':
       case 'redeemed_ok':
+      case 'redeemed':
       case 'ok':
         status = InviteRedeemStatus.success;
         break;
@@ -114,7 +115,6 @@ class InviteRedeemResult {
       case 'used':
       case 'already_used':
       case 'already_redeemed':
-      case 'redeemed':
         status = InviteRedeemStatus.used;
         break;
       case 'locked':
