@@ -320,14 +320,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final end = TimeOfDay(hour: p.endMinutes ~/ 60, minute: p.endMinutes % 60);
     final text = Theme.of(ctx).textTheme;
     final scheme = Theme.of(ctx).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Pressable(
-            onTap: () => _editOrderPricePeriod(index),
-            borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+    return _innerCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Pressable(
+              onTap: () => _editOrderPricePeriod(index),
+              borderRadius: BorderRadius.circular(24),
               child: Row(
                 children: [
                   const Icon(Icons.schedule_rounded,
@@ -337,8 +336,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: Text(
                       '${start.format(ctx)} – ${end.format(ctx)} • '
                       '${formatMoney(p.priceEgp)} ${l10n.egpUnit}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: true,
                       style: text.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -347,29 +345,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.delete_outline_rounded),
-          color: scheme.error,
-          tooltip: l10n.delete,
-          onPressed: periods.length <= 1
-              ? null
-              : () async {
-                  final next = List<OrderPricePeriod>.from(periods)
-                    ..removeAt(index);
-                  await ref
-                      .read(settingsProvider.notifier)
-                      .update((s) => s..orderPricePeriods = next);
-                  ref.read(appLogServiceProvider).info(
-                        AppLogCategory.settings,
-                        'Order price period deleted: '
-                        '${p.startMinutes}-${p.endMinutes} '
-                        '-> ${p.priceEgp} EGP '
-                        '(${next.length} period(s) left)',
-                      );
-                },
-        ),
-      ],
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded),
+            color: scheme.error,
+            tooltip: l10n.delete,
+            onPressed: periods.length <= 1
+                ? null
+                : () async {
+                    final next = List<OrderPricePeriod>.from(periods)
+                      ..removeAt(index);
+                    await ref
+                        .read(settingsProvider.notifier)
+                        .update((s) => s..orderPricePeriods = next);
+                    ref.read(appLogServiceProvider).info(
+                          AppLogCategory.settings,
+                          'Order price period deleted: '
+                          '${p.startMinutes}-${p.endMinutes} '
+                          '-> ${p.priceEgp} EGP '
+                          '(${next.length} period(s) left)',
+                        );
+                  },
+          ),
+        ],
+      ),
     );
   }
 
@@ -780,7 +778,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _groupCard(
                   index: 0,
                   id: 'accountWork',
-                  icon: Icons.account_circle_rounded,
                   title: l10n.settingsGroupAccountWork,
                   children:
                       _accountWorkChildren(l10n, settings, showManagement),
@@ -788,14 +785,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _groupCard(
                   index: 1,
                   id: 'deliveryLocation',
-                  icon: Icons.delivery_dining_rounded,
                   title: l10n.settingsGroupDeliveryLocation,
                   children: _deliveryChildren(context, ref),
                 ),
                 _groupCard(
                   index: 2,
                   id: 'notificationsReminders',
-                  icon: Icons.notifications_rounded,
                   title: l10n.settingsGroupNotificationsReminders,
                   children: _notificationRows(
                     l10n: l10n,
@@ -809,28 +804,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _groupCard(
                   index: 3,
                   id: 'appearanceLanguage',
-                  icon: Icons.palette_rounded,
                   title: l10n.settingsGroupAppearanceLanguage,
                   children: _appearanceChildren(context, ref),
                 ),
                 _groupCard(
                   index: 4,
                   id: 'securityPrivacy',
-                  icon: Icons.shield_rounded,
                   title: l10n.settingsGroupSecurityPrivacy,
                   children: _securityChildren(l10n, settings),
                 ),
                 _groupCard(
                   index: 5,
                   id: 'dataSync',
-                  icon: Icons.folder_copy_rounded,
                   title: l10n.settingsGroupDataSync,
                   children: _dataRows(context, ref),
                 ),
                 _groupCard(
                   index: 6,
                   id: 'supportDiagnostics',
-                  icon: Icons.support_agent_rounded,
                   title: l10n.settingsGroupSupportDiagnostics,
                   children: _supportChildren(context, ref),
                 ),
@@ -843,12 +834,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// One floating settings group card: clear title inside the card,
-  /// its items below it in the same card.
+  /// One large outer settings card. The group/domain title is the
+  /// first thing inside it; every related setting below keeps its
+  /// own existing inner-card shape. No decorative group icon or
+  /// description: Mohamed confirmed title + inner cards only.
   Widget _groupCard({
     required int index,
     required String id,
-    required IconData icon,
     required String title,
     required List<Widget> children,
   }) {
@@ -856,32 +848,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return StaggeredItem(
       index: index,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 16),
         child: GlassCard(
           key: ValueKey('settingsGroup-$id'),
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
+          borderRadius: 28,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: LiquidPalette.primaryBlue.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-                    ),
-                    child:
-                        Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(title,
-                        style: text.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w800)),
-                  ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  title,
+                  softWrap: true,
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               ...children,
             ],
           ),
@@ -890,13 +873,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  Widget _innerCard({
+    Key? key,
+    required Widget child,
+    VoidCallback? onTap,
+    bool selected = false,
+    bool destructive = false,
+  }) =>
+      SettingsInnerCard(
+        key: key,
+        onTap: onTap,
+        selected: selected,
+        destructive: destructive,
+        child: child,
+      );
+
   /// Small sub-heading inside a group card (e.g. المرتب inside
   /// الحساب والشغل). Never repeats the group title.
   Widget _subhead(String title) {
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
       child: Text(title,
+          softWrap: true,
           style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
     );
   }
@@ -949,21 +948,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _radioRow(
         icon: Icons.map_rounded,
         label: l10n.autoNavGoogleMaps,
+        description: l10n.autoNavGoogleMapsDesc,
         selected: settings.autoNavMode == 1,
         onTap: () => notifier.update((s) => s..autoNavMode = 1),
       ),
-      const SizedBox(height: 8),
-      Text(
-        l10n.autoNavGoogleMapsDesc,
-        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-              color: Theme.of(ctx)
-                  .textTheme
-                  .bodySmall
-                  ?.color
-                  ?.withValues(alpha: 0.6),
-            ),
-      ),
-      const SizedBox(height: 4),
       _valueRow(
         icon: Icons.store_rounded,
         label: l10n.martLocationLabel,
@@ -1054,6 +1042,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _toggleRow(
         icon: Icons.fingerprint_rounded,
         label: l10n.appLock,
+        description: _appLockAvailable == false
+            ? l10n.appLockUnavailable
+            : l10n.appLockDesc,
         value: settings.appLockEnabled,
         enabled: _appLockAvailable != false,
         onChanged: (v) async {
@@ -1101,20 +1092,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           }
         },
       ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          _appLockAvailable == false
-              ? l10n.appLockUnavailable
-              : l10n.appLockDesc,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6)),
-        ),
-      ),
-      const Divider(height: 20),
       _aboutRow(l10n),
     ];
   }
@@ -1124,7 +1101,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final settings = ref.watch(settingsProvider);
     return [
       ..._aboutRows(ctx, ref),
-      const Divider(height: 20),
       _valueRow(
         icon: Icons.code_rounded,
         label: l10n.developerMode,
@@ -1246,6 +1222,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _toggleRow(
         icon: Icons.schedule_rounded,
         label: l10n.perOrderPricing,
+        description: l10n.perOrderPricingDesc,
         value: perOrderPricing,
         onChanged: (v) async {
           await notifier.update((s) => s..perOrderPricingEnabled = v);
@@ -1257,15 +1234,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               );
         },
       ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          l10n.perOrderPricingDesc,
-          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-              color:
-                  Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.6)),
-        ),
-      ),
       const SizedBox(height: 4),
       // v27.40: returned/cancelled orders count toward pay like
       // normal orders — off by default. This MUST go through the
@@ -1274,6 +1242,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _toggleRow(
         icon: Icons.undo_rounded,
         label: l10n.countReturnedAsNormal,
+        description: l10n.countReturnedAsNormalDesc,
         value: settings.countReturnedAsNormal,
         onChanged: (v) async {
           await ref.read(databaseServiceProvider).setCountReturnedAsNormal(v);
@@ -1284,15 +1253,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               );
           bumpDataVersion(ref);
         },
-      ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          l10n.countReturnedAsNormalDesc,
-          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-              color:
-                  Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.6)),
-        ),
       ),
       const SizedBox(height: 4),
       if (perOrderPricing) ...[
@@ -1484,10 +1444,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         value: '01557887719',
       ),
       const SizedBox(height: 8),
-      GlassButton(
+      _actionRow(
         label: l10n.callUs,
         icon: Icons.call_rounded,
-        onPressed: () => launchUrl(Uri.parse('tel:01557887719')),
+        onTap: () => launchUrl(Uri.parse('tel:01557887719')),
       ),
       const SizedBox(height: 4),
       // v27.20: portfolio website row.
@@ -1504,90 +1464,94 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // ── بطاقة إعداد الحساب (أول مرة) ───────────────────────────
 
   Widget _setupCard(AppLocalizations l10n, UserSettings settings) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _section(l10n.profileSetup),
-        Center(child: _photoCircle(settings, radius: 40)),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _setupNameCtrl,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            labelText: l10n.fullName,
-            hintText: l10n.tapToAddPhoto,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+    return _innerCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _section(l10n.profileSetup),
+          Center(child: _photoCircle(settings, radius: 40)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _setupNameCtrl,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: l10n.fullName,
+              hintText: l10n.tapToAddPhoto,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        GlassButton(
-          label: l10n.save,
-          icon: Icons.check_rounded,
-          onPressed: () async {
-            final name = _setupNameCtrl.text.trim();
-            await ref.read(settingsProvider.notifier).update(
-                  (s) => s..displayName = name,
-                );
-            if (mounted) {
-              showTopSnackBar(context, l10n.done);
-            }
-          },
-        ),
-      ],
+          const SizedBox(height: 12),
+          GlassButton(
+            label: l10n.save,
+            icon: Icons.check_rounded,
+            onPressed: () async {
+              final name = _setupNameCtrl.text.trim();
+              await ref.read(settingsProvider.notifier).update(
+                    (s) => s..displayName = name,
+                  );
+              if (mounted) {
+                showTopSnackBar(context, l10n.done);
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 
   // ── بطاقة الهوية ───────────────────────────────────────────
 
   Widget _identityCard(AppLocalizations l10n, UserSettings settings) {
-    return Row(
-      children: [
-        _photoCircle(settings, radius: 44),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _nameCtrl,
-                focusNode: _nameFocus,
-                textInputAction: TextInputAction.done,
-                onChanged: _onNameChanged,
-                onSubmitted: (_) => _flushNameSave(),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
-                decoration: InputDecoration(
-                  labelText: l10n.fullName,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                  border: InputBorder.none,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: LiquidPalette.primaryBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-                ),
-                child: Text(
-                  l10n.driverRole,
-                  style: const TextStyle(
-                    color: LiquidPalette.primaryBlue,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+    return _innerCard(
+      child: Row(
+        children: [
+          _photoCircle(settings, radius: 44),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _nameCtrl,
+                  focusNode: _nameFocus,
+                  textInputAction: TextInputAction.done,
+                  onChanged: _onNameChanged,
+                  onSubmitted: (_) => _flushNameSave(),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                  decoration: InputDecoration(
+                    labelText: l10n.fullName,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                    border: InputBorder.none,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: LiquidPalette.primaryBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+                  ),
+                  child: Text(
+                    l10n.driverRole,
+                    style: const TextStyle(
+                      color: LiquidPalette.primaryBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1737,21 +1701,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _toggleRow(
         icon: Icons.alarm_rounded,
         label: l10n.shiftEndReminder,
+        description: l10n.shiftEndReminderDesc,
         value: settings.shiftEndReminderEnabled,
         onChanged: _setShiftEndReminder,
       ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          l10n.shiftEndReminderDesc,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6)),
-        ),
-      ),
-      const Divider(height: 20),
       ..._religiousReminderRows(l10n, settings, notifier),
       // v27: reminder-delivery health (exact alarm + battery
       // exemption). NOT developer-gated: these rows are user fixes,
@@ -1805,19 +1758,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         key: const ValueKey('religiousEnabledToggle'),
         icon: Icons.auto_awesome_rounded,
         label: l10n.religiousReminders,
+        description: l10n.religiousRemindersDesc,
         value: model.enabled,
         onChanged: (v) => save(model.copyWith(enabled: v)),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
-        child: Text(
-          l10n.religiousRemindersDesc,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.6)),
-        ),
       ),
       if (model.enabled) ...[
         _subhead(l10n.religiousReminderInterval),
@@ -2044,75 +1987,76 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // ── شبكة الـ 10 ثيمات ──────────────────────────────────────
 
   Widget _presetsGrid(UserSettings settings, SettingsNotifier notifier) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 5,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.78,
-      ),
-      itemCount: AppThemePreset.all.length,
-      itemBuilder: (ctx, i) {
-        final preset = AppThemePreset.all[i];
-        final selected = settings.themePreset == preset.id;
-        final scheme = Theme.of(ctx).colorScheme;
-        final text = Theme.of(ctx).textTheme;
-        return GestureDetector(
-          onTap: () => notifier.update((s) => s..themePreset = preset.id),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      preset.auroraDark[0],
-                      preset.auroraDark[1],
-                      preset.auroraDark[3],
-                    ],
+    return _innerCard(
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 112,
+        ),
+        itemCount: AppThemePreset.all.length,
+        itemBuilder: (ctx, i) {
+          final preset = AppThemePreset.all[i];
+          final selected = settings.themePreset == preset.id;
+          final scheme = Theme.of(ctx).colorScheme;
+          final text = Theme.of(ctx).textTheme;
+          return GestureDetector(
+            onTap: () => notifier.update((s) => s..themePreset = preset.id),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        preset.auroraDark[0],
+                        preset.auroraDark[1],
+                        preset.auroraDark[3],
+                      ],
+                    ),
+                    border: Border.all(
+                      color: selected
+                          ? scheme.primary
+                          : Colors.white.withValues(alpha: 0.25),
+                      width: selected ? 3 : 1.5,
+                    ),
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: 0.4),
+                              blurRadius: 10,
+                            )
+                          ]
+                        : null,
                   ),
-                  border: Border.all(
-                    color: selected
-                        ? scheme.primary
-                        : Colors.white.withValues(alpha: 0.25),
-                    width: selected ? 3 : 1.5,
-                  ),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.4),
-                            blurRadius: 10,
-                          )
-                        ]
+                  child: selected
+                      ? const Icon(Icons.check_rounded,
+                          color: Colors.white, size: 22)
                       : null,
                 ),
-                child: selected
-                    ? const Icon(Icons.check_rounded,
-                        color: Colors.white, size: 22)
-                    : null,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                preset.name(settings.languageCode),
-                style: text.bodySmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w400,
-                  fontSize: 11,
+                const SizedBox(height: 4),
+                Text(
+                  preset.name(settings.languageCode),
+                  style: text.bodySmall?.copyWith(
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w400,
+                    fontSize: 11,
+                  ),
+                  textAlign: TextAlign.center,
+                  softWrap: true,
                 ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -2127,33 +2071,56 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Mockup radio row: icon + label on the right, radio dot on the left.
+  TextStyle? _innerLabelStyle({Color? color}) =>
+      Theme.of(context).textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: color,
+            height: 1.25,
+          );
+
+  TextStyle? _innerDescriptionStyle() =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+            color:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+            height: 1.35,
+          );
+
+  Widget _labelAndDescription(String label, String? description,
+      {Color? labelColor}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, softWrap: true, style: _innerLabelStyle(color: labelColor)),
+        if (description != null && description.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(description, softWrap: true, style: _innerDescriptionStyle()),
+        ],
+      ],
+    );
+  }
+
+  /// Existing radio-button card: icon + full label, radio at the end.
   Widget _radioRow({
     Key? key,
     required IconData icon,
     required String label,
+    String? description,
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final text = Theme.of(context).textTheme;
-    return Pressable(
+    return _innerCard(
       key: key,
+      selected: selected,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style:
-                      text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            ),
-            _radioDot(selected),
-          ],
-        ),
+      child: Row(
+        children: [
+          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
+          Expanded(child: _labelAndDescription(label, description)),
+          const SizedBox(width: 12),
+          _radioDot(selected),
+        ],
       ),
     );
   }
@@ -2188,276 +2155,194 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Mockup toggle row: icon + label on the right, switch on the left.
+  /// Existing toggle card. The whole card is tappable and the
+  /// control itself remains the platform/iOS-style adaptive switch.
   Widget _toggleRow({
     Key? key,
     required IconData icon,
     required String label,
+    String? description,
     required bool value,
     required ValueChanged<bool> onChanged,
     bool enabled = true,
   }) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
+    return _innerCard(
       key: key,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      onTap: enabled ? () => onChanged(!value) : null,
       child: Row(
         children: [
-          Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
+          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
+          Expanded(child: _labelAndDescription(label, description)),
           const SizedBox(width: 12),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: enabled ? () => onChanged(!value) : null,
-              child: Text(label,
-                  style:
-                      text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            ),
-          ),
           Switch.adaptive(value: value, onChanged: enabled ? onChanged : null),
         ],
       ),
     );
   }
 
-  /// Mockup time row: label on the right, time + chevron on the left.
+  /// Time setting in the same inner-card shape.
   Widget _timeRow2({
     required String label,
     required TimeOfDay time,
     required VoidCallback onTap,
   }) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Pressable(
+    return _innerCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style:
-                      text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: scheme.onSurface.withValues(alpha: 0.35),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  time.format(context),
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ],
-        ),
+      child: Row(
+        children: [
+          const Icon(Icons.schedule_rounded,
+              color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Text(label, softWrap: true, style: _innerLabelStyle())),
+          const SizedBox(width: 12),
+          Text(
+            time.format(context),
+            softWrap: true,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: scheme.onSurface.withValues(alpha: 0.35),
+          ),
+        ],
       ),
     );
   }
 
-  /// Menu row: icon + label on the right, chevron on the left.
+  /// Menu card: icon + full label, chevron at the end.
   Widget _menuRow({
     required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Pressable(
+    return _innerCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style:
-                      text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.onSurface.withValues(alpha: 0.35),
-            ),
-          ],
-        ),
+      child: Row(
+        children: [
+          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Text(label, softWrap: true, style: _innerLabelStyle())),
+          const SizedBox(width: 12),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: scheme.onSurface.withValues(alpha: 0.35),
+          ),
+        ],
       ),
     );
   }
 
-  /// Menu row: icon + label on the right, value + chevron on the left.
-  ///
-  /// v27.26 text-layout fix: the old version gave the label an
-  /// [Expanded] and the value an UNBOUNDED width. A long Latin value
-  /// (portfolio URL, email) then measured at its full intrinsic width,
-  /// squeezed the label's [Expanded] to ~0px, and the Arabic label
-  /// stacked letter-by-letter vertically (reproduced in a widget test:
-  /// label height 320px for a short label). Now both sides are bounded
-  /// flex children and single-line with ellipsis: the label can never
-  /// collapse, the value truncates instead of overflowing, and no text
-  /// ever stacks or overlaps.
-  ///
-  /// v27.30 split-half fix: the v27.26 flex children were both loose,
-  /// so a SHORT value sat right next to the label in the middle of
-  /// the row instead of at the far edge. Now the label/value pair
-  /// lives in a full-width inner Row with spaceBetween: the label is
-  /// pinned to the start edge and the value to the end edge (mirrored
-  /// automatically in RTL), with clear separation between them.
+  /// Value card. Label and value both wrap in full; neither is
+  /// ellipsised, including long Arabic labels and Latin addresses.
   Widget _valueRow({
     required IconData icon,
     required String label,
     required String value,
     required VoidCallback onTap,
   }) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Pressable(
+    return _innerCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    flex: 1,
-                    child: Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    flex: 2,
-                    child: Text(value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
+      child: Row(
+        children: [
+          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+            flex: 3,
+            child: Text(label, softWrap: true, style: _innerLabelStyle()),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              softWrap: true,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.25),
             ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.onSurface.withValues(alpha: 0.35),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: scheme.onSurface.withValues(alpha: 0.35),
+          ),
+        ],
       ),
     );
   }
 
-  /// Menu action row: icon + label on the right, chevron on the left.
+  /// Action card in the same shape; destructive actions keep the
+  /// error colour on icon, label and card border.
   Widget _actionRow({
     required IconData icon,
     required String label,
     required VoidCallback onTap,
     bool destructive = false,
   }) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final color = destructive ? scheme.error : LiquidPalette.primaryBlue;
-    return Pressable(
+    return _innerCard(
+      destructive: destructive,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(label,
-                  style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: destructive ? scheme.error : null)),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: destructive
-                  ? scheme.error.withValues(alpha: 0.7)
-                  : scheme.onSurface.withValues(alpha: 0.35),
-            ),
-          ],
-        ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(label,
+                softWrap: true,
+                style:
+                    _innerLabelStyle(color: destructive ? scheme.error : null)),
+          ),
+          const SizedBox(width: 12),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: destructive
+                ? scheme.error.withValues(alpha: 0.7)
+                : scheme.onSurface.withValues(alpha: 0.35),
+          ),
+        ],
       ),
     );
   }
 
-  /// Menu info row: icon + label on the right, static value on the left.
-  /// [wrapValue] (v27.4) lets the value wrap onto multiple lines in
-  /// full — used by the designer credit, which used to truncate with
-  /// an ellipsis on narrow phones.
-  ///
-  /// v27.30 split-half fix: the old layout gave the label a tight
-  /// [Expanded] and the value a loose [Flexible], so a SHORT value's
-  /// box sat right after the label's half-width box — i.e. in the
-  /// middle of the row — instead of at the far edge. Now the pair
-  /// lives in a full-width inner Row with spaceBetween, exactly like
-  /// [_valueRow]: label pinned to the start edge, value pinned to the
-  /// end edge (mirrored automatically in RTL).
+  /// Static information card. [wrapValue] is retained for call-site
+  /// compatibility; values now always wrap in full.
   Widget _infoRow({
     required IconData icon,
     required String label,
     required String value,
     bool wrapValue = false,
   }) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+    return _innerCard(
       child: Row(
-        crossAxisAlignment:
-            wrapValue ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: LiquidPalette.primaryBlue, size: 22),
-          const SizedBox(width: 12),
+          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: wrapValue
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              children: [
-                Flexible(
-                  flex: 1,
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 2,
-                  child: Text(value,
-                      maxLines: wrapValue ? null : 1,
-                      overflow: wrapValue
-                          ? TextOverflow.visible
-                          : TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ],
+            flex: 3,
+            child: Text(label, softWrap: true, style: _innerLabelStyle()),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              softWrap: true,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.25),
             ),
           ),
         ],
@@ -2466,31 +2351,81 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _aboutRow(AppLocalizations l10n) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+    return _innerCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.privacy_tip_rounded,
-              color: LiquidPalette.primaryBlue, size: 22),
-          const SizedBox(width: 12),
+              color: LiquidPalette.primaryBlue, size: 24),
+          const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.privacyInfo,
-                    style:
-                        text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(l10n.privacyBody,
-                    style: text.bodySmall,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis),
-              ],
-            ),
+            child: _labelAndDescription(l10n.privacyInfo, l10n.privacyBody),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The existing setting-button card shape from Mohamed's field
+/// screenshot: a soft, raised, rounded card with the icon and full
+/// label inside. Related cards sit under each other inside one
+/// large outer group card; this widget never truncates its child.
+class SettingsInnerCard extends StatelessWidget {
+  const SettingsInnerCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.selected = false,
+    this.destructive = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool selected;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = destructive
+        ? scheme.error.withValues(alpha: 0.45)
+        : selected
+            ? LiquidPalette.primaryBlue.withValues(alpha: 0.75)
+            : scheme.outline.withValues(alpha: isDark ? 0.28 : 0.16);
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      child: child,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? const [Color(0xFF1C283C), Color(0xFF141E2E)]
+                : const [Color(0xFFFFFFFF), Color(0xFFEFF5FF)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: borderColor, width: selected ? 1.6 : 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: onTap == null
+            ? content
+            : Pressable(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(24),
+                child: content,
+              ),
       ),
     );
   }
@@ -2603,10 +2538,11 @@ class _ReminderHealthRowsState extends ConsumerState<_ReminderHealthRows>
     final scheme = Theme.of(context).colorScheme;
     const warn = Color(0xFFD97706);
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       decoration: BoxDecoration(
         color: warn.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: warn.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -2768,10 +2704,11 @@ class _NotificationStatusCardState
             : (_channelImportance == Importance.high ||
                 _channelImportance == Importance.max);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(GlassTokens.radiusS),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: scheme.outline.withValues(alpha: 0.25)),
       ),
       child: Column(

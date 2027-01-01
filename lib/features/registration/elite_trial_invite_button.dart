@@ -20,8 +20,15 @@ class EliteTrialInviteButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!enabled) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(58),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
         key: const ValueKey('eliteTrialInviteButton'),
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -32,7 +39,7 @@ class EliteTrialInviteButton extends StatelessWidget {
         label: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('تجربة: صفحة كود الدعوة'),
+            Flexible(child: Text('تجربة: صفحة كود الدعوة', softWrap: true)),
             SizedBox(width: 8),
             _TrialBadge(),
           ],

@@ -10,6 +10,7 @@ import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:deliveryflow/theme/app_theme.dart';
 import 'package:deliveryflow/theme/design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,8 @@ Future<void> _pumpProfile(
   WidgetTester tester,
   DatabaseService db, {
   bool withRouter = false,
+  Locale locale = const Locale('ar'),
+  ThemeData? theme,
 }) async {
   final overrides = [
     databaseServiceProvider.overrideWithValue(db),
@@ -65,8 +68,8 @@ Future<void> _pumpProfile(
       ProviderScope(
         overrides: overrides,
         child: MaterialApp.router(
-          theme: AppTheme.light(),
-          locale: const Locale('ar'),
+          theme: theme ?? AppTheme.light(),
+          locale: locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: delegates,
           routerConfig: router,
@@ -78,8 +81,8 @@ Future<void> _pumpProfile(
       ProviderScope(
         overrides: overrides,
         child: MaterialApp(
-          theme: AppTheme.light(),
-          locale: const Locale('ar'),
+          theme: theme ?? AppTheme.light(),
+          locale: locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: delegates,
           home: const ProfileScreen(),
@@ -92,6 +95,12 @@ Future<void> _pumpProfile(
 }
 
 void main() {
+  setUpAll(() async {
+    final loader = FontLoader('Cairo')
+      ..addFont(rootBundle.load('assets/fonts/Cairo.ttf'));
+    await loader.load();
+  });
+
   late Directory tmp;
   late DatabaseService db;
 
@@ -120,11 +129,12 @@ void main() {
     for (var i = 0; i < 7; i++) {
       final card = find.byKey(ValueKey('settingsGroup-${groupIds[i]}'));
       expect(card, findsOneWidget, reason: groupIds[i]);
-      expect(
-        find.descendant(of: card, matching: find.byType(GlassCard)),
-        findsNothing,
-        reason: 'no card-in-card inside ${groupIds[i]}',
+      final innerCards = find.descendant(
+        of: card,
+        matching: find.byType(SettingsInnerCard),
       );
+      expect(innerCards, findsWidgets,
+          reason: 'inner setting cards inside ${groupIds[i]}');
       final title = find.text(groupTitles[i]);
       expect(title, findsOneWidget, reason: groupTitles[i]);
       expect(
@@ -134,6 +144,11 @@ void main() {
       );
       final dy = tester.getTopLeft(card).dy;
       expect(dy, greaterThan(lastDy), reason: 'order ${groupTitles[i]}');
+      expect(
+        tester.getTopLeft(title).dy,
+        lessThan(tester.getTopLeft(innerCards.first).dy),
+        reason: 'group title above inner cards: ${groupTitles[i]}',
+      );
       lastDy = dy;
     }
     expect(find.byType(GlassCard), findsNWidgets(7));
@@ -253,6 +268,73 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('UPDATES PAGE'), findsOneWidget);
+  });
+
+  testWidgets('phone Arabic RTL: inner cards, full labels, golden',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(
+        () => db.saveSettings(db.settings..displayName = 'Mohamed El Sayed'));
+    await _pumpProfile(tester, db, theme: AppTheme.dark());
+
+    final account = find.byKey(const ValueKey('settingsGroup-accountWork'));
+    expect(
+      find.descendant(of: account, matching: find.byType(SettingsInnerCard)),
+      findsWidgets,
+    );
+    for (final label in [
+      'هدف الأوردرات الأسبوعي',
+      'هدف الساعات الأسبوعي',
+      'الراحة الافتراضية (بالدقائق)',
+      'سعر الأوردر (جنيه)',
+      'الثابت اليومي (جنيه)',
+    ]) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget, reason: label);
+      final text = tester.widget<Text>(finder);
+      expect(text.softWrap, isTrue, reason: label);
+      expect(text.overflow, isNot(TextOverflow.ellipsis), reason: label);
+      expect(text.maxLines, isNull, reason: label);
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(ProfileScreen),
+      matchesGoldenFile('goldens/settings_groups_ar_dark_phone.png'),
+    );
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -1500));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('المظهر واللغة'), findsOneWidget);
+    await expectLater(
+      find.byType(ProfileScreen),
+      matchesGoldenFile('goldens/settings_notifications_ar_dark_phone.png'),
+    );
+  });
+
+  testWidgets('phone English: grouped inner cards and golden', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() => db.saveSettings(db.settings
+      ..displayName = 'Mohamed El Sayed'
+      ..languageCode = 'en'));
+    await _pumpProfile(tester, db, locale: const Locale('en'));
+
+    expect(find.text('Account & work'), findsOneWidget);
+    expect(find.text('Weekly order goal'), findsOneWidget);
+    expect(find.text('Default break (minutes)'), findsOneWidget);
+    final label = tester.widget<Text>(find.text('Default break (minutes)'));
+    expect(label.softWrap, isTrue);
+    expect(label.overflow, isNot(TextOverflow.ellipsis));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(ProfileScreen),
+      matchesGoldenFile('goldens/settings_groups_en_light_phone.png'),
+    );
   });
 
   testWidgets('religious reminder controls persist every choice',
