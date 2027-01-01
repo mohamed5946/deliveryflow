@@ -110,7 +110,6 @@ abstract class AppLocalizations {
   /// **'Active session'**
   String get activeSession;
 
-
   /// Application display name
   ///
   /// In en, this message translates to:
@@ -387,7 +386,6 @@ abstract class AppLocalizations {
   /// **'Tap to add photo'**
   String get tapToAddPhoto;
 
-
   /// No description provided for @quickActions.
   ///
   /// In en, this message translates to:
@@ -477,7 +475,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hello'**
   String get greetingHello;
-
 
   /// No description provided for @callUs.
   ///
@@ -2279,7 +2276,6 @@ abstract class AppLocalizations {
   /// **'Weekly schedule reminder'**
   String get weeklyScheduleNotif;
 
-
   /// No description provided for @splashLoading.
   ///
   /// In en, this message translates to:
@@ -3521,6 +3517,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resume reminders'**
   String get religiousReminderResume;
+
+  /// No description provided for @archiveNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archiveNotification;
+
+  /// No description provided for @holdToDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to delete'**
+  String get holdToDelete;
 }
 
 class _AppLocalizationsDelegate

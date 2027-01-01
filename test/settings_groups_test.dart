@@ -8,7 +8,6 @@ import 'package:deliveryflow/features/profile/profile_screen.dart';
 import 'package:deliveryflow/features/reminders/religious_reminders.dart';
 import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:deliveryflow/theme/app_theme.dart';
-import 'package:deliveryflow/theme/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -151,7 +150,7 @@ void main() {
       );
       lastDy = dy;
     }
-    expect(find.byType(GlassCard), findsNWidgets(7));
+    expect(find.byType(SettingsGroupCard), findsNWidgets(7));
 
     // Inventory preserved: representative controls from every old
     // section are still reachable, inside their group card.
@@ -335,6 +334,41 @@ void main() {
       find.byType(ProfileScreen),
       matchesGoldenFile('goldens/settings_groups_en_light_phone.png'),
     );
+  });
+
+  testWidgets('profile card stays fixed while groups scroll', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(
+        () => db.saveSettings(db.settings..displayName = 'Mohamed El Sayed'));
+    await _pumpProfile(tester, db, locale: const Locale('en'));
+    final name = find.text('Mohamed El Sayed');
+    expect(name, findsOneWidget);
+    expect(find.text('Full Name'), findsOneWidget);
+    expect(find.text('Delivery Driver'), findsOneWidget);
+    final before = tester.getTopLeft(name).dy;
+    await tester.drag(find.byKey(const ValueKey('settingsGroupsScroll')),
+        const Offset(0, -1200));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getTopLeft(name).dy, before);
+    expect(find.text('Full Name'), findsOneWidget);
+  });
+
+  testWidgets('automatic navigation button opens its own page', (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await _pumpProfile(tester, db);
+    final button = find.text('الملاحة التلقائية');
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(AutomaticNavigationSettingsPage), findsOneWidget);
+    expect(find.text('داخل التطبيق'), findsOneWidget);
+    expect(find.text('خرائط جوجل'), findsOneWidget);
   });
 
   testWidgets('religious reminder controls persist every choice',

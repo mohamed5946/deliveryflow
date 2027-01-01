@@ -14,7 +14,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get activeSession => 'Active session';
 
-
   @override
   String get appTitle => 'DeliveryFlow';
 
@@ -156,7 +155,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tapToAddPhoto => 'Tap to add photo';
 
-
   @override
   String get quickActions => 'Quick actions';
 
@@ -204,7 +202,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get greetingHello => 'Hello';
-
 
   @override
   String get callUs => 'Call us';
@@ -1163,7 +1160,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get weeklyScheduleNotif => 'Weekly schedule reminder';
 
-
   @override
   String get splashLoading => 'Loading...';
 
@@ -1774,7 +1770,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get religiousReminders => 'Religious reminders';
 
   @override
-  String get religiousRemindersDesc => 'A gentle reminder during your shift; never while on an order or navigating.';
+  String get religiousRemindersDesc =>
+      'A gentle reminder during your shift; never while on an order or navigating.';
 
   @override
   String get religiousReminderInterval => 'How often?';
@@ -1826,4 +1823,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get religiousReminderResume => 'Resume reminders';
+
+  @override
+  String get archiveNotification => 'Archive';
+
+  @override
+  String get holdToDelete => 'Hold to delete';
 }

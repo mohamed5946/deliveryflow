@@ -609,5 +609,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "archiveNotification": "أرشفة",
+  "holdToDelete": "اضغط مطولًا للحذف"
 }

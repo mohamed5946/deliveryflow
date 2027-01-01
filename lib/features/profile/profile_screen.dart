@@ -27,9 +27,9 @@ import '../../theme/app_theme.dart';
 import '../../theme/design_system.dart';
 import '../../theme/staggered_entrance.dart';
 import '../../theme/theme_reveal.dart';
-import '../../theme/bin_eating_delete_button.dart';
 import '../../theme/top_snack_bar.dart';
 import '../../theme/pressable.dart';
+import '../../theme/tactile_buttons.dart';
 import '../registration/elite_trial_invite_button.dart';
 import '../registration/glass_otp.dart';
 import '../reminders/religious_reminders.dart';
@@ -582,10 +582,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(l10n.cancel)),
-          // v27.24: bin-eats-label animation; pops (true) only after it
-          // completes, and the data is cleared only then.
-          BinEatingDeleteButton(
+          // Tactile hold-to-delete: a tap cannot erase everything;
+          // only a completed hold pops true and clears the data.
+          TactileHoldDeleteButton(
             label: l10n.delete,
+            holdLabel: l10n.holdToDelete,
             onConfirmed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -765,70 +766,86 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: SafeArea(
         top: true,
         bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
-          // First-entry stagger only: StaggeredScope marks each card
-          // seen once; scrolling back or switching tabs never
-          // re-hides a card that was already shown.
-          child: StaggeredScope(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _groupCard(
-                  index: 0,
-                  id: 'accountWork',
-                  title: l10n.settingsGroupAccountWork,
-                  children:
-                      _accountWorkChildren(l10n, settings, showManagement),
-                ),
-                _groupCard(
-                  index: 1,
-                  id: 'deliveryLocation',
-                  title: l10n.settingsGroupDeliveryLocation,
-                  children: _deliveryChildren(context, ref),
-                ),
-                _groupCard(
-                  index: 2,
-                  id: 'notificationsReminders',
-                  title: l10n.settingsGroupNotificationsReminders,
-                  children: _notificationRows(
-                    l10n: l10n,
-                    settings: settings,
-                    notifier: ref.read(settingsProvider.notifier),
-                    dailyTime: TimeOfDay(
-                        hour: settings.dailyReminderHour,
-                        minute: settings.dailyReminderMinute),
+        child: Column(
+          children: [
+            // Mohamed's confirmed layout: the profile card stays
+            // fixed at the top; only the seven settings groups
+            // scroll underneath it.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: settings.displayName.isEmpty
+                  ? _setupCard(l10n, settings)
+                  : _identityCard(l10n, settings),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('settingsGroupsScroll'),
+                padding: EdgeInsets.fromLTRB(
+                    16, 4, 16, 16 + GlassTokens.navClearanceOf(context)),
+                // First-entry stagger only: StaggeredScope marks each
+                // card seen once; scrolling back or switching tabs
+                // never re-hides a card that was already shown.
+                child: StaggeredScope(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _groupCard(
+                        index: 0,
+                        id: 'accountWork',
+                        title: l10n.settingsGroupAccountWork,
+                        children: _accountWorkChildren(
+                            l10n, settings, showManagement),
+                      ),
+                      _groupCard(
+                        index: 1,
+                        id: 'deliveryLocation',
+                        title: l10n.settingsGroupDeliveryLocation,
+                        children: _deliveryChildren(context, ref),
+                      ),
+                      _groupCard(
+                        index: 2,
+                        id: 'notificationsReminders',
+                        title: l10n.settingsGroupNotificationsReminders,
+                        children: _notificationRows(
+                          l10n: l10n,
+                          settings: settings,
+                          notifier: ref.read(settingsProvider.notifier),
+                          dailyTime: TimeOfDay(
+                              hour: settings.dailyReminderHour,
+                              minute: settings.dailyReminderMinute),
+                        ),
+                      ),
+                      _groupCard(
+                        index: 3,
+                        id: 'appearanceLanguage',
+                        title: l10n.settingsGroupAppearanceLanguage,
+                        children: _appearanceChildren(context, ref),
+                      ),
+                      _groupCard(
+                        index: 4,
+                        id: 'securityPrivacy',
+                        title: l10n.settingsGroupSecurityPrivacy,
+                        children: _securityChildren(l10n, settings),
+                      ),
+                      _groupCard(
+                        index: 5,
+                        id: 'dataSync',
+                        title: l10n.settingsGroupDataSync,
+                        children: _dataRows(context, ref),
+                      ),
+                      _groupCard(
+                        index: 6,
+                        id: 'supportDiagnostics',
+                        title: l10n.settingsGroupSupportDiagnostics,
+                        children: _supportChildren(context, ref),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
                 ),
-                _groupCard(
-                  index: 3,
-                  id: 'appearanceLanguage',
-                  title: l10n.settingsGroupAppearanceLanguage,
-                  children: _appearanceChildren(context, ref),
-                ),
-                _groupCard(
-                  index: 4,
-                  id: 'securityPrivacy',
-                  title: l10n.settingsGroupSecurityPrivacy,
-                  children: _securityChildren(l10n, settings),
-                ),
-                _groupCard(
-                  index: 5,
-                  id: 'dataSync',
-                  title: l10n.settingsGroupDataSync,
-                  children: _dataRows(context, ref),
-                ),
-                _groupCard(
-                  index: 6,
-                  id: 'supportDiagnostics',
-                  title: l10n.settingsGroupSupportDiagnostics,
-                  children: _supportChildren(context, ref),
-                ),
-                const SizedBox(height: 12),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -849,10 +866,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       index: index,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 16),
-        child: GlassCard(
+        child: SettingsGroupCard(
           key: ValueKey('settingsGroup-$id'),
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
-          borderRadius: 28,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -903,13 +918,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   List<Widget> _accountWorkChildren(
       AppLocalizations l10n, UserSettings settings, bool showManagement) {
     return [
-      // First run: setup fields. Afterwards: the identity row. One
-      // of the two, never both (they used to stack as two cards
-      // with the same photo + name fields).
-      if (settings.displayName.isEmpty)
-        _setupCard(l10n, settings)
-      else
-        _identityCard(l10n, settings),
+      // Identity/setup is the fixed profile card above the scroll
+      // area, so it is intentionally not duplicated in this group.
       // Elite-trial builds only (compile-time flag): invite-code
       // page preview. Renders nothing in production.
       const EliteTrialInviteButton(),
@@ -935,22 +945,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   List<Widget> _deliveryChildren(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
     return [
-      _subhead(l10n.autoNavSection),
-      _radioRow(
+      _menuRow(
         icon: Icons.navigation_rounded,
-        label: l10n.autoNavInApp,
-        selected: settings.autoNavMode == 0,
-        onTap: () => notifier.update((s) => s..autoNavMode = 0),
-      ),
-      const SizedBox(height: 4),
-      _radioRow(
-        icon: Icons.map_rounded,
-        label: l10n.autoNavGoogleMaps,
-        description: l10n.autoNavGoogleMapsDesc,
-        selected: settings.autoNavMode == 1,
-        onTap: () => notifier.update((s) => s..autoNavMode = 1),
+        label: l10n.autoNavSection,
+        onTap: () => Navigator.of(ctx).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AutomaticNavigationSettingsPage(),
+          ),
+        ),
       ),
       _valueRow(
         icon: Icons.store_rounded,
@@ -1377,18 +1380,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return [
       _actionRow(
         icon: Icons.download_rounded,
+        tactile: true,
         label: l10n.exportRecordsCsv,
         onTap: _exportCsv,
       ),
       const SizedBox(height: 4),
       _actionRow(
         icon: Icons.backup_rounded,
+        tactile: true,
         label: l10n.backupData,
         onTap: _backup,
       ),
       const SizedBox(height: 4),
       _actionRow(
         icon: Icons.restore_rounded,
+        tactile: true,
         label: l10n.restoreBackup,
         onTap: _restore,
       ),
@@ -1408,6 +1414,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       const SizedBox(height: 4),
       _actionRow(
         icon: Icons.delete_forever_rounded,
+        tactile: true,
         label: l10n.clearAllData,
         destructive: true,
         onTap: _clearAll,
@@ -1433,6 +1440,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       const SizedBox(height: 4),
       _valueRow(
         icon: Icons.email_rounded,
+        tactile: true,
         label: l10n.emailLabel,
         value: _supportEmail,
         onTap: _openSupportEmail,
@@ -1655,6 +1663,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return [
       _toggleRow(
         icon: Icons.notifications_rounded,
+        tactile: true,
         label: l10n.notificationsEnabled,
         value: settings.notificationsEnabled,
         onChanged: (v) async {
@@ -1681,6 +1690,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       const SizedBox(height: 4),
       _timeRow2(
+        tactile: true,
         label: l10n.dailyReminderTime,
         time: dailyTime,
         onTap: () => _pickTime(
@@ -2160,6 +2170,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget _toggleRow({
     Key? key,
     required IconData icon,
+    bool tactile = false,
     required String label,
     String? description,
     required bool value,
@@ -2171,7 +2182,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       onTap: enabled ? () => onChanged(!value) : null,
       child: Row(
         children: [
-          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          if (tactile)
+            TactileIconChip(icon: icon)
+          else
+            Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
           Expanded(child: _labelAndDescription(label, description)),
           const SizedBox(width: 12),
@@ -2183,6 +2197,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Time setting in the same inner-card shape.
   Widget _timeRow2({
+    bool tactile = false,
     required String label,
     required TimeOfDay time,
     required VoidCallback onTap,
@@ -2192,8 +2207,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       onTap: onTap,
       child: Row(
         children: [
-          const Icon(Icons.schedule_rounded,
-              color: LiquidPalette.primaryBlue, size: 24),
+          if (tactile)
+            const TactileIconChip(icon: Icons.schedule_rounded)
+          else
+            const Icon(Icons.schedule_rounded,
+                color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
           Expanded(
               child: Text(label, softWrap: true, style: _innerLabelStyle())),
@@ -2308,6 +2326,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Value card in the existing inner-card shape.
   Widget _valueRow({
     required IconData icon,
+    bool tactile = false,
     required String label,
     required String value,
     required VoidCallback onTap,
@@ -2318,7 +2337,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
+          if (tactile)
+            TactileIconChip(icon: icon)
+          else
+            Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
           Expanded(child: _labelValue(label: label, value: value)),
           const SizedBox(width: 12),
@@ -2336,6 +2358,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// error colour on icon, label and card border.
   Widget _actionRow({
     required IconData icon,
+    bool tactile = false,
     required String label,
     required VoidCallback onTap,
     bool destructive = false,
@@ -2347,7 +2370,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, color: color, size: 24),
+          if (tactile)
+            TactileIconChip(icon: icon, color: color)
+          else
+            Icon(icon, color: color, size: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Text(label,
@@ -2401,6 +2427,149 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: _labelAndDescription(l10n.privacyInfo, l10n.privacyBody),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Large outer card for one settings domain. It is a soft raised
+/// translucent shell in both themes; the buttons inside retain the
+/// exact raised inner-card shape from Mohamed's screenshot.
+class SettingsGroupCard extends StatelessWidget {
+  const SettingsGroupCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? const [Color(0xFF1B2942), Color(0xFF121D2E)]
+              : const [Color(0xE6FFFFFF), Color(0xBFEAF3FF)],
+        ),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.13)
+              : const Color(0xFFDBEAFE),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color:
+                const Color(0xFF2563EB).withValues(alpha: dark ? 0.16 : 0.10),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: dark ? 0.03 : 0.85),
+            blurRadius: 10,
+            offset: const Offset(-3, -3),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Automatic-navigation choices live on their own page, opened by the
+/// independent Automatic navigation button in التوصيل والموقع. This
+/// keeps the settings list as grouped buttons, exactly as confirmed.
+class AutomaticNavigationSettingsPage extends ConsumerWidget {
+  const AutomaticNavigationSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    Widget option({
+      required IconData icon,
+      required String label,
+      String? description,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return SettingsInnerCard(
+        selected: selected,
+        onTap: onTap,
+        child: Row(
+          children: [
+            TactileIconChip(icon: icon),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      softWrap: true,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  if (description != null) ...[
+                    const SizedBox(height: 4),
+                    Text(description,
+                        softWrap: true,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: LiquidPalette.primaryBlue,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GlassScaffold(
+      appBar: AppBar(title: Text(l10n.autoNavSection)),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
+          child: SettingsGroupCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.autoNavSection,
+                    softWrap: true,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                option(
+                  icon: Icons.navigation_rounded,
+                  label: l10n.autoNavInApp,
+                  selected: settings.autoNavMode == 0,
+                  onTap: () => notifier.update((s) => s..autoNavMode = 0),
+                ),
+                option(
+                  icon: Icons.map_rounded,
+                  label: l10n.autoNavGoogleMaps,
+                  description: l10n.autoNavGoogleMapsDesc,
+                  selected: settings.autoNavMode == 1,
+                  onTap: () => notifier.update((s) => s..autoNavMode = 1),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

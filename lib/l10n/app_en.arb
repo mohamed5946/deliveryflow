@@ -664,5 +664,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "archiveNotification": "Archive",
+  "holdToDelete": "Hold to delete"
 }

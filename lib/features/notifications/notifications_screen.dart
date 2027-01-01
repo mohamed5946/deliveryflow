@@ -11,6 +11,7 @@ import '../../theme/staggered_entrance.dart';
 import '../../theme/top_snack_bar.dart';
 import '../../theme/page_transitions.dart';
 import '../../theme/pressable.dart';
+import '../../theme/tactile_buttons.dart';
 import '../daily_orders/order_detail_screen.dart';
 
 /// Feed of recent app events built from existing data.
@@ -60,8 +61,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         }
       }
     }
-    items.sort((a, b) =>
-        b.entry.timestampMillis.compareTo(a.entry.timestampMillis));
+    items.sort(
+        (a, b) => b.entry.timestampMillis.compareTo(a.entry.timestampMillis));
     return items.take(30).toList();
   }
 
@@ -69,8 +70,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final notifier = ref.read(settingsProvider.notifier);
     final read = ref.read(settingsProvider).readNotificationIds;
     if (read.contains(id)) return;
-    await notifier.update(
-        (s) => s..readNotificationIds = [...s.readNotificationIds, id]);
+    await notifier
+        .update((s) => s..readNotificationIds = [...s.readNotificationIds, id]);
   }
 
   Future<void> _markAllRead() async {
@@ -81,8 +82,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final ids = {
       for (final it in items) it.entry.id,
     }..addAll(read);
-    await notifier
-        .update((s) => s..readNotificationIds = ids.toList());
+    await notifier.update((s) => s..readNotificationIds = ids.toList());
   }
 
   Future<void> _dismiss(_NotificationItem item) async {
@@ -94,9 +94,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         item.entry.id
       ]);
     if (!mounted) return;
-    setState(() => _items = _items
-        ?.where((it) => it.entry.id != item.entry.id)
-        .toList());
+    setState(() =>
+        _items = _items?.where((it) => it.entry.id != item.entry.id).toList());
     hideTopSnackBar();
     showTopSnackBar(context, l10n.notificationDismissed);
   }
@@ -105,23 +104,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final locale =
-        ref.watch(settingsProvider.select((s) => s.languageCode));
+    final locale = ref.watch(settingsProvider.select((s) => s.languageCode));
     final loc = locale == 'ar' ? 'ar' : 'en';
     final readIds =
         ref.watch(settingsProvider.select((s) => s.readNotificationIds));
 
     final items = _items;
-    final hasUnread = items != null &&
-        items.any((it) => !readIds.contains(it.entry.id));
+    final hasUnread =
+        items != null && items.any((it) => !readIds.contains(it.entry.id));
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.notificationsTitle),
         actions: [
           if (hasUnread)
-            IconButton(
-              tooltip: l10n.markAllRead,
-              icon: const Icon(Icons.done_all_rounded),
+            TactileMarkAllReadButton(
+              label: l10n.markAllRead,
+              unreadCount:
+                  items.where((it) => !readIds.contains(it.entry.id)).length,
               onPressed: _markAllRead,
             ),
         ],
@@ -133,8 +132,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               : StaggeredList(
                   // v27.42: pushed over the shell — last row must
                   // scroll clear of the floating nav pill.
-                  padding: EdgeInsets.fromLTRB(16, 16, 16,
-                      16 + GlassTokens.navClearanceOf(context)),
+                  padding: EdgeInsets.fromLTRB(
+                      16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
                   itemCount: items.length,
                   itemBuilder: (ctx, i) {
                     final item = items[i];
@@ -144,20 +143,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       child: Dismissible(
                         key: ValueKey(item.entry.id),
                         direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerLeft,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 20),
-                          decoration: BoxDecoration(
-                            color: LiquidPalette.error
-                                .withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(
-                                GlassTokens.radiusM),
-                          ),
-                          child: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: LiquidPalette.error,
-                          ),
+                        background: TactileArchiveSwipeBackground(
+                          label: l10n.archiveNotification,
                         ),
                         onDismissed: (_) => _dismiss(item),
                         child: _NotificationRow(
@@ -228,96 +215,95 @@ class _NotificationRow extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: GlassCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                gradient: LiquidPalette.brandGradientLg,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                        LiquidPalette.primaryBlue.withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.check_rounded,
-                  color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (!isRead)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: LiquidPalette.primaryBlue,
-                          ),
-                        ),
-                      Expanded(
-                        child: Text(
-                          l10n.notifOrderCompleted,
-                          style: text.titleSmall?.copyWith(
-                              fontWeight: isRead
-                                  ? FontWeight.w600
-                                  : FontWeight.w800),
-                        ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: LiquidPalette.brandGradientLg,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: LiquidPalette.primaryBlue.withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
-                      if (entry.hasManualKm) const ManualBadge(),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '#$shortId • '
-                    '${WeekCalendar.formatKm(entry.effectiveKmTotal)} ${l10n.kmUnit}',
-                    style: text.bodyMedium?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.7),
-                    ),
-                  ),
-                  if (entry.hasManualKm)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        l10n.notifManualKm,
-                        style: text.labelSmall?.copyWith(
-                          color: LiquidPalette.warning,
-                          fontWeight: FontWeight.w700,
+                  child: const Icon(Icons.check_rounded,
+                      color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (!isRead)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: LiquidPalette.primaryBlue,
+                              ),
+                            ),
+                          Expanded(
+                            child: Text(
+                              l10n.notifOrderCompleted,
+                              style: text.titleSmall?.copyWith(
+                                  fontWeight: isRead
+                                      ? FontWeight.w600
+                                      : FontWeight.w800),
+                            ),
+                          ),
+                          if (entry.hasManualKm) const ManualBadge(),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '#$shortId • '
+                        '${WeekCalendar.formatKm(entry.effectiveKmTotal)} ${l10n.kmUnit}',
+                        style: text.bodyMedium?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.7),
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 2),
-                  Text(
-                    when,
-                    style: text.labelSmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.5),
-                    ),
+                      if (entry.hasManualKm)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            l10n.notifManualKm,
+                            style: text.labelSmall?.copyWith(
+                              color: LiquidPalette.warning,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        when,
+                        style: text.labelSmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const Icon(Icons.arrow_forward_rounded,
+                    size: 18, color: LiquidPalette.primaryBlue),
+              ],
             ),
-            const Icon(Icons.arrow_forward_rounded,
-                size: 18, color: LiquidPalette.primaryBlue),
-          ],
-        ),
-      ),
+          ),
         ),
       ),
     );
@@ -355,8 +341,7 @@ class _EmptyNotifications extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(l10n.noNotifications,
-                style:
-                    text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                 textAlign: TextAlign.center),
           ],
         ),

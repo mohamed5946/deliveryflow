@@ -14,7 +14,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get activeSession => 'جلسة نشطة';
 
-
   @override
   String get appTitle => 'DeliveryFlow';
 
@@ -156,7 +155,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get tapToAddPhoto => 'اضغط لإضافة صورة';
 
-
   @override
   String get quickActions => 'إجراءات سريعة';
 
@@ -203,7 +201,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get greetingHello => 'مرحباً';
-
 
   @override
   String get callUs => 'اتصل بنا';
@@ -1157,7 +1154,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get weeklyScheduleNotif => 'تذكير الجدول الأسبوعي';
 
-
   @override
   String get splashLoading => 'جاري التحميل...';
 
@@ -1764,7 +1760,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get religiousReminders => 'التذكيرات الدينية';
 
   @override
-  String get religiousRemindersDesc => 'تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
+  String get religiousRemindersDesc =>
+      'تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
 
   @override
   String get religiousReminderInterval => 'كل قد إيه؟';
@@ -1816,4 +1813,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get religiousReminderResume => 'استئناف التذكيرات';
+
+  @override
+  String get archiveNotification => 'أرشفة';
+
+  @override
+  String get holdToDelete => 'اضغط مطولًا للحذف';
 }
