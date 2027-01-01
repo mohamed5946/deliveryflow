@@ -2241,9 +2241,71 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Value card. The full label sits above the full value, so a
-  /// long Arabic label or Latin address can wrap naturally without
-  /// squeezing either side or ellipsising anything.
+  /// Label/value content for a value or information card.
+  ///
+  /// Short pairs keep the existing split layout: label at the start
+  /// edge and value at the end edge. If either side is too long for
+  /// that layout at the current width/text scale, the value moves
+  /// below the label instead. Both texts always wrap in full; this
+  /// is what prevents the old squeezed/ellipsised Arabic labels.
+  Widget _labelValue({required String label, required String value}) {
+    final scheme = Theme.of(context).colorScheme;
+    final labelStyle = _innerLabelStyle();
+    final valueStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          height: 1.25,
+          color: scheme.onSurface.withValues(alpha: 0.72),
+        );
+    final labelText = Text(label, softWrap: true, style: labelStyle);
+    final valueText = Text(value, softWrap: true, style: valueStyle);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        double measure(String text, TextStyle? style) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          return painter.width;
+        }
+
+        final fitsSplit = constraints.hasBoundedWidth &&
+            measure(label, labelStyle) + 12 + measure(value, valueStyle) <=
+                constraints.maxWidth;
+        if (fitsSplit) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: labelText),
+              const SizedBox(width: 12),
+              Text(
+                value,
+                softWrap: true,
+                textAlign: TextAlign.end,
+                style: valueStyle,
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            labelText,
+            const SizedBox(height: 3),
+            valueText,
+          ],
+        );
+      },
+    );
+  }
+
+  /// Value card in the existing inner-card shape.
   Widget _valueRow({
     required IconData icon,
     required String label,
@@ -2254,28 +2316,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return _innerCard(
       onTap: onTap,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, softWrap: true, style: _innerLabelStyle()),
-                const SizedBox(height: 3),
-                Text(
-                  value,
-                  softWrap: true,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: scheme.onSurface.withValues(alpha: 0.72),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Expanded(child: _labelValue(label: label, value: value)),
           const SizedBox(width: 12),
           Icon(
             Icons.chevron_right_rounded,
@@ -2324,40 +2369,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   /// Static information card. [wrapValue] is retained for call-site
-  /// compatibility; the label and value now always wrap in full,
-  /// with the value below the label to prevent text stacking.
+  /// compatibility; label/value now use [_labelValue], so short
+  /// pairs stay split and long pairs stack without truncation.
   Widget _infoRow({
     required IconData icon,
     required String label,
     required String value,
     bool wrapValue = false,
   }) {
-    final scheme = Theme.of(context).colorScheme;
     return _innerCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: LiquidPalette.primaryBlue, size: 24),
           const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, softWrap: true, style: _innerLabelStyle()),
-                const SizedBox(height: 3),
-                Text(
-                  value,
-                  softWrap: true,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: scheme.onSurface.withValues(alpha: 0.72),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Expanded(child: _labelValue(label: label, value: value)),
         ],
       ),
     );

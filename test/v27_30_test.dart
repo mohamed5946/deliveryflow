@@ -292,7 +292,7 @@ void main() {
     });
   });
 
-  group('v27.30 profile rows: split halves', () {
+  group('v27.30 profile rows: split or stacked full text', () {
     late Directory tmp;
     late DatabaseService db;
 
@@ -308,7 +308,7 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    testWidgets('about detail: label at start edge, value at end edge',
+    testWidgets('about detail: full label/value never squeezed',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
@@ -320,24 +320,33 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // RTL (ar locale): start edge is the RIGHT, end edge the LEFT.
-      // Contact row: short value must sit at the far end, not mid-row.
+      // Contact pair stays split only if both full texts genuinely
+      // fit; otherwise the value stacks below the label. Either way
+      // neither side is squeezed into wrapped fragments or ellipsis.
       final labelRect = tester.getRect(find.text('للتواصل'));
       final valueRect = tester.getRect(find.text('01557887719'));
-      // Single line, no stacking.
       expect(valueRect.height, lessThan(40));
       expect(labelRect.height, lessThan(40));
-      // Clear separation: label and value do not meet mid-row; the
-      // value's far edge is well past the screen middle.
-      expect(valueRect.left, lessThan(200));
-      expect(labelRect.right, greaterThan(200));
-      expect(labelRect.left, greaterThan(valueRect.right));
-      // The row is split into two halves: label on the start half,
-      // value on the end half (test screen is 360pt wide, middle 180).
       expect(labelRect.right, greaterThan(200));
       expect(valueRect.left, lessThan(200));
+      final split =
+          valueRect.top < labelRect.bottom && labelRect.left >= valueRect.right;
+      final stacked = valueRect.top >= labelRect.bottom &&
+          (valueRect.right - labelRect.right).abs() < 1;
+      expect(split || stacked, isTrue,
+          reason: 'label=$labelRect value=$valueRect');
 
-      // Long Latin value still truncates on one line, no overflow.
-      expect(find.text('mohamed5946.github.io/portfolio'), findsOneWidget);
+      // Long Latin value moves below its label and wraps in full;
+      // it is never ellipsised to fit the split layout.
+      final siteLabelRect = tester.getRect(find.text('الموقع الشخصي'));
+      final siteValueFinder = find.text('mohamed5946.github.io/portfolio');
+      expect(siteValueFinder, findsOneWidget);
+      final siteValue = tester.widget<Text>(siteValueFinder);
+      expect(siteValue.softWrap, isTrue);
+      expect(siteValue.overflow, isNull);
+      expect(siteValue.maxLines, isNull);
+      expect(tester.getRect(siteValueFinder).top,
+          greaterThanOrEqualTo(siteLabelRect.bottom));
       expect(tester.takeException(), isNull);
     });
   });
