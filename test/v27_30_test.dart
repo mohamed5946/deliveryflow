@@ -314,11 +314,9 @@ void main() {
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
       await _pumpProfile(tester, db: db);
+      // Elite-settings: about rows live inside الدعم والتشخيص card.
       await tester.ensureVisible(find.text('عن DeliveryFlow'));
       await tester.pump();
-      await tester.tap(find.text('عن DeliveryFlow'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
 
       // RTL (ar locale): start edge is the RIGHT, end edge the LEFT.

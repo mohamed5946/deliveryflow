@@ -179,7 +179,7 @@ void main() {
     });
   });
 
-  group('v27.26 profile hub', () {
+  group('elite-settings profile groups', () {
     late Directory tmp;
     late DatabaseService db;
 
@@ -196,64 +196,41 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    testWidgets('hub shows section titles, not the old long scroll',
+    testWidgets('seven group cards hold their controls inline',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
-      // Hub menu titles (the old section words, kept).
       for (final title in [
-        'التطبيق',
-        'المظهر',
-        'الملاحة التلقائية',
-        'الإشعارات',
-        'اللغة',
-        'صيغة الوقت',
-        'تفضيلات العمل',
-        'المرتب',
-        'إدارة البيانات',
-        'عن DeliveryFlow',
-        'نسخة المطور',
+        'الحساب والشغل',
+        'التوصيل والموقع',
+        'الإشعارات والتذكيرات',
+        'المظهر واللغة',
+        'الأمان والخصوصية',
+        'البيانات والمزامنة',
+        'الدعم والتشخيص',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
-      // Section controls are NOT on the hub — they live in detail pages.
-      expect(find.text('الوضع الداكن'), findsNothing);
-      expect(find.text('الوضع الفاتح'), findsNothing);
-      expect(find.text('قفل التطبيق بالبصمة'), findsNothing);
-    });
-
-    testWidgets('tapping appearance opens its detail screen with theme rows',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 4000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await _pumpScreen(tester, const ProfileScreen(), db: db);
-      await tester.tap(find.text('المظهر'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      // Controls are inside the cards, not behind detail pages.
       expect(find.text('الوضع الداكن'), findsOneWidget);
       expect(find.text('الوضع الفاتح'), findsOneWidget);
-      expect(find.text('حسب النظام'), findsOneWidget);
-      expect(find.text('اختار الثيم'), findsOneWidget);
-      // Back returns to the hub.
-      await tester.tap(find.byType(BackButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('المظهر'), findsOneWidget);
-      expect(find.text('الوضع الداكن'), findsNothing);
+      expect(find.text('قفل التطبيق بالبصمة'), findsOneWidget);
+      // Removed duplicate entries.
+      expect(find.text('مساعدة ودعم'), findsNothing);
+      expect(find.text('وقت الإشعار'), findsNothing);
     });
 
-    testWidgets('theme reveal still works from the appearance screen',
+    testWidgets('theme reveal still works from the appearance group',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
-      await tester.tap(find.text('المظهر'));
+      expect(find.text('اختار الثيم'), findsOneWidget);
+      await tester.ensureVisible(find.text('الوضع الداكن'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       await tester.runAsync(() async {
         await tester.tap(find.text('الوضع الداكن'));
         for (var i = 0; i < 50; i++) {
@@ -264,29 +241,21 @@ void main() {
       expect(db.settings.themeMode, 2);
     });
 
-    testWidgets('language and notifications detail screens hold their rows',
+    testWidgets('language and notification rows are in their groups',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
-      await tester.tap(find.text('اللغة'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('العربية', skipOffstage: false), findsOneWidget);
       expect(find.text('English', skipOffstage: false), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('الإشعارات'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('تفعيل الإشعارات'), findsOneWidget);
       expect(find.text('تذكير الأوردرات اليومي'), findsOneWidget);
+      // App lock moved to الأمان والخصوصية, still present once.
       expect(find.text('قفل التطبيق بالبصمة'), findsOneWidget);
     });
 
-    testWidgets('about detail: contact rows stay one line, no stacking',
+    testWidgets('about rows: contact stays one line, no stacking',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
@@ -294,16 +263,9 @@ void main() {
       await _pumpScreen(tester, const ProfileScreen(), db: db);
       await tester.ensureVisible(find.text('عن DeliveryFlow'));
       await tester.pump();
-      await tester.tap(find.text('عن DeliveryFlow'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
-      // Long Latin values render (truncated with ellipsis at paint level).
       expect(find.text('mohamed5946.github.io/portfolio'), findsOneWidget);
       expect(find.text('ma4670156@gmail.com'), findsOneWidget);
-      // v27.26 regression: the old bug squeezed the label to ~0px wide
-      // and stacked its letters vertically (label height 320px for a
-      // short label). Both labels must stay single-line height.
       for (final label in ['الموقع الشخصي', 'البريد الإلكتروني']) {
         final box = tester.getSize(find.text(label));
         expect(box.height, lessThan(40), reason: label);
@@ -311,25 +273,22 @@ void main() {
       }
     });
 
-    test('hub wiring: every section id has a detail body', () {
+    test('group wiring: seven groups, no detail pages or sheets', () {
       final profile =
           File('lib/features/profile/profile_screen.dart').readAsStringSync();
       for (final id in [
-        '_quickLinksBody',
-        '_appearanceBody',
-        '_autoNavBody',
-        '_notificationsBody',
-        '_languageBody',
-        '_timeFormatBody',
-        '_workPrefsBody',
-        '_salaryBody',
-        '_dataBody',
-        '_aboutBody',
-        '_developerBody',
+        'accountWork',
+        'deliveryLocation',
+        'notificationsReminders',
+        'appearanceLanguage',
+        'securityPrivacy',
+        'dataSync',
+        'supportDiagnostics',
       ]) {
-        expect(profile, contains(id), reason: id);
+        expect(profile, contains("id: '$id'"), reason: id);
       }
-      expect(profile, contains('_ProfileDetailPage'));
+      expect(profile, isNot(contains('_ProfileDetailPage')));
+      expect(profile, isNot(contains('_quickLinksBody')));
       // Value rows are bounded + single-line with ellipsis (the fix).
       expect(profile, contains('TextOverflow.ellipsis'));
     });

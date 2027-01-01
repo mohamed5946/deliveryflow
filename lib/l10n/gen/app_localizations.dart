@@ -110,11 +110,6 @@ abstract class AppLocalizations {
   /// **'Active session'**
   String get activeSession;
 
-  /// No description provided for @appSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Application'**
-  String get appSection;
 
   /// Application display name
   ///
@@ -392,11 +387,6 @@ abstract class AppLocalizations {
   /// **'Tap to add photo'**
   String get tapToAddPhoto;
 
-  /// No description provided for @helpSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Help & Support'**
-  String get helpSupport;
 
   /// No description provided for @quickActions.
   ///
@@ -488,11 +478,6 @@ abstract class AppLocalizations {
   /// **'Hello'**
   String get greetingHello;
 
-  /// No description provided for @reportsMenu.
-  ///
-  /// In en, this message translates to:
-  /// **'Reports & Statistics'**
-  String get reportsMenu;
 
   /// No description provided for @callUs.
   ///
@@ -2294,11 +2279,6 @@ abstract class AppLocalizations {
   /// **'Weekly schedule reminder'**
   String get weeklyScheduleNotif;
 
-  /// No description provided for @notifTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Notification time'**
-  String get notifTime;
 
   /// No description provided for @splashLoading.
   ///
@@ -3373,6 +3353,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Consider it done'**
   String get postUpdateWelcomeDone;
+
+  /// No description provided for @settingsGroupAccountWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & work'**
+  String get settingsGroupAccountWork;
+
+  /// No description provided for @settingsGroupDeliveryLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery & location'**
+  String get settingsGroupDeliveryLocation;
+
+  /// No description provided for @settingsGroupNotificationsReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications & reminders'**
+  String get settingsGroupNotificationsReminders;
+
+  /// No description provided for @settingsGroupAppearanceLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & language'**
+  String get settingsGroupAppearanceLanguage;
+
+  /// No description provided for @settingsGroupSecurityPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & privacy'**
+  String get settingsGroupSecurityPrivacy;
+
+  /// No description provided for @settingsGroupDataSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & sync'**
+  String get settingsGroupDataSync;
+
+  /// No description provided for @settingsGroupSupportDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Support & diagnostics'**
+  String get settingsGroupSupportDiagnostics;
+
+  /// No description provided for @cloudAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud account'**
+  String get cloudAccountLabel;
+
+  /// No description provided for @managementLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Management'**
+  String get managementLabel;
+
+  /// No description provided for @religiousReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Religious reminders'**
+  String get religiousReminders;
+
+  /// No description provided for @religiousRemindersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A gentle reminder during your shift; never while on an order or navigating.'**
+  String get religiousRemindersDesc;
+
+  /// No description provided for @religiousReminderInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'How often?'**
+  String get religiousReminderInterval;
+
+  /// No description provided for @religiousReminderEvery30.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 30 minutes'**
+  String get religiousReminderEvery30;
+
+  /// No description provided for @religiousReminderEvery60.
+  ///
+  /// In en, this message translates to:
+  /// **'Every hour'**
+  String get religiousReminderEvery60;
+
+  /// No description provided for @religiousReminderEvery120.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 2 hours'**
+  String get religiousReminderEvery120;
+
+  /// No description provided for @religiousReminderContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder type'**
+  String get religiousReminderContent;
+
+  /// No description provided for @religiousContentSalawat.
+  ///
+  /// In en, this message translates to:
+  /// **'Salawat'**
+  String get religiousContentSalawat;
+
+  /// No description provided for @religiousContentIstighfar.
+  ///
+  /// In en, this message translates to:
+  /// **'Istighfar'**
+  String get religiousContentIstighfar;
+
+  /// No description provided for @religiousContentDhikr.
+  ///
+  /// In en, this message translates to:
+  /// **'Dhikr'**
+  String get religiousContentDhikr;
+
+  /// No description provided for @religiousContentHadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified-source hadith'**
+  String get religiousContentHadith;
+
+  /// No description provided for @religiousContentAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get religiousContentAll;
+
+  /// No description provided for @religiousReminderSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get religiousReminderSound;
+
+  /// No description provided for @religiousReminderVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration'**
+  String get religiousReminderVibration;
+
+  /// No description provided for @religiousReminderPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get religiousReminderPause;
+
+  /// No description provided for @religiousReminderPause1h.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause for 1 hour'**
+  String get religiousReminderPause1h;
+
+  /// No description provided for @religiousReminderPauseToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause until end of day'**
+  String get religiousReminderPauseToday;
+
+  /// No description provided for @religiousReminderPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Religious reminders are paused'**
+  String get religiousReminderPaused;
+
+  /// No description provided for @religiousReminderResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume reminders'**
+  String get religiousReminderResume;
 }
 
 class _AppLocalizationsDelegate

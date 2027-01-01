@@ -48,7 +48,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/cloud/cloud_providers.dart';
 import '../../core/cloud/cloud_services.dart';
@@ -270,13 +269,9 @@ class _CloudAccountScreenState extends ConsumerState<CloudAccountScreen> {
                   onPressed: _syncing ? null : () => _runSync(),
                 ),
                 const SizedBox(height: 12),
-                if (account.isManager)
-                  GlassButton(
-                    label: 'Open Management',
-                    icon: Icons.supervisor_account_rounded,
-                    onPressed: () => context.push('/management'),
-                  ),
-                const SizedBox(height: 12),
+                // No Management button here: Management has
+                // ONE entry, in Settings > الحساب والشغل (managers
+                // only). This screen is the account itself.
                 GlassButton(
                   label: 'Change username',
                   icon: Icons.person_rounded,

@@ -202,10 +202,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // v27.26: theme rows live in the appearance detail screen.
-      await tester.tap(find.text('المظهر'));
+      // Elite-settings: theme rows live inside المظهر واللغة card.
+      await tester.ensureVisible(find.text('الوضع الداكن'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       await tester.runAsync(() async {
         await tester.tap(find.text('الوضع الداكن'));
         for (var i = 0; i < 50; i++) {
@@ -224,12 +223,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // v27.26: language rows live in the language detail screen.
+      // Elite-settings: language rows live inside المظهر واللغة card.
       await tester.ensureVisible(find.text('اللغة'));
       await tester.pump();
-      await tester.tap(find.text('اللغة'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('العربية', skipOffstage: false), findsOneWidget);
       expect(find.text('English', skipOffstage: false), findsOneWidget);
     });
@@ -243,10 +239,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // v27.26: notification rows live in the notifications detail screen.
-      await tester.tap(find.text('الإشعارات'));
+      // Elite-settings: rows live inside الإشعارات والتذكيرات card.
+      await tester.ensureVisible(find.text('تفعيل الإشعارات'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('تفعيل الإشعارات'), findsOneWidget);
       expect(find.text('تذكير الأوردرات اليومي'), findsOneWidget);
     });

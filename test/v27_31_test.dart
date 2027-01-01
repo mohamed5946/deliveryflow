@@ -330,39 +330,32 @@ void main() {
       currentTabIndexNotifier.value = 0;
     });
 
-    testWidgets('hub renders 11 separate cards, tap opens detail',
+    testWidgets('settings renders 7 group cards with items inside',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
       await _pumpDbScreen(tester, const ProfileScreen(), db: db);
-      // One distinct card per section — not one container of rows.
-      const sections = [
-        'quick',
-        'appearance',
-        'autoNav',
-        'notifications',
-        'language',
-        'timeFormat',
-        'workPrefs',
-        'salary',
-        'data',
-        'about',
-        'developer',
+      // Elite-settings: exactly seven floating group cards.
+      const groups = [
+        'accountWork',
+        'deliveryLocation',
+        'notificationsReminders',
+        'appearanceLanguage',
+        'securityPrivacy',
+        'dataSync',
+        'supportDiagnostics',
       ];
-      for (final s in sections) {
+      for (final g in groups) {
         expect(
-          find.byKey(ValueKey('hubCard-$s')),
+          find.byKey(ValueKey('settingsGroup-$g')),
           findsOneWidget,
-          reason: 'missing separate hub card for $s',
+          reason: 'missing settings group card for $g',
         );
       }
-      // Tapping a card still opens its detail screen.
+      // Items are inside the cards — no detail page to open.
       await tester.ensureVisible(find.text('عن DeliveryFlow'));
       await tester.pump();
-      await tester.tap(find.text('عن DeliveryFlow'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
       expect(find.text('01557887719'), findsOneWidget);
     });

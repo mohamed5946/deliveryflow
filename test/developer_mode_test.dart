@@ -150,13 +150,12 @@ void main() {
         (tester) async {
       await pumpProfile(tester);
       await tester.ensureVisible(find.text('نسخة المطور'));
-      await tester.pump();
-      // v27.26: the hub row opens the developer detail screen; the
-      // gate dialog opens from the value row inside it.
+      // Let the group card's first-entry stagger finish so the row
+      // is at its final position when tapped.
+      await tester.pump(const Duration(seconds: 1));
+      // Elite-settings: the developer row sits inside الدعم
+      // والتشخيص and opens the gate dialog directly.
       await tester.tap(find.text('نسخة المطور'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('غير مفعّلة'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('تفعيل نسخة المطور'), findsOneWidget);
@@ -187,12 +186,9 @@ void main() {
       final s = db.settings..developerModeUnlocked = true;
       await tester.runAsync(() => db.saveSettings(s));
       await pumpProfile(tester);
-      // v27.26: gated tools live in the notifications detail screen.
-      await tester.ensureVisible(find.text('الإشعارات'));
+      // Elite-settings: gated tools live inside الدعم والتشخيص.
+      await tester.ensureVisible(find.text('اختبار إشعار فوري'));
       await tester.pump();
-      await tester.tap(find.text('الإشعارات'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('اختبار إشعار فوري'), findsOneWidget);
       expect(find.text('اختبار إشعار مجدول (بعد دقيقة)'), findsOneWidget);
       expect(find.text('سجل التشخيص'), findsOneWidget);

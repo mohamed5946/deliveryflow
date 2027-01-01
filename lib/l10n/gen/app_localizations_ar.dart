@@ -14,8 +14,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get activeSession => 'جلسة نشطة';
 
-  @override
-  String get appSection => 'التطبيق';
 
   @override
   String get appTitle => 'DeliveryFlow';
@@ -158,8 +156,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get tapToAddPhoto => 'اضغط لإضافة صورة';
 
-  @override
-  String get helpSupport => 'مساعدة ودعم';
 
   @override
   String get quickActions => 'إجراءات سريعة';
@@ -208,8 +204,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get greetingHello => 'مرحباً';
 
-  @override
-  String get reportsMenu => 'التقارير والإحصائيات';
 
   @override
   String get callUs => 'اتصل بنا';
@@ -1163,8 +1157,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get weeklyScheduleNotif => 'تذكير الجدول الأسبوعي';
 
-  @override
-  String get notifTime => 'وقت الإشعار';
 
   @override
   String get splashLoading => 'جاري التحميل...';
@@ -1740,4 +1732,88 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get postUpdateWelcomeDone => 'خلصانة';
+
+  @override
+  String get settingsGroupAccountWork => 'الحساب والشغل';
+
+  @override
+  String get settingsGroupDeliveryLocation => 'التوصيل والموقع';
+
+  @override
+  String get settingsGroupNotificationsReminders => 'الإشعارات والتذكيرات';
+
+  @override
+  String get settingsGroupAppearanceLanguage => 'المظهر واللغة';
+
+  @override
+  String get settingsGroupSecurityPrivacy => 'الأمان والخصوصية';
+
+  @override
+  String get settingsGroupDataSync => 'البيانات والمزامنة';
+
+  @override
+  String get settingsGroupSupportDiagnostics => 'الدعم والتشخيص';
+
+  @override
+  String get cloudAccountLabel => 'حساب السحابة';
+
+  @override
+  String get managementLabel => 'الإدارة';
+
+  @override
+  String get religiousReminders => 'التذكيرات الدينية';
+
+  @override
+  String get religiousRemindersDesc => 'تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
+
+  @override
+  String get religiousReminderInterval => 'كل قد إيه؟';
+
+  @override
+  String get religiousReminderEvery30 => 'كل 30 دقيقة';
+
+  @override
+  String get religiousReminderEvery60 => 'كل ساعة';
+
+  @override
+  String get religiousReminderEvery120 => 'كل ساعتين';
+
+  @override
+  String get religiousReminderContent => 'نوع التذكير';
+
+  @override
+  String get religiousContentSalawat => 'الصلاة على النبي ﷺ';
+
+  @override
+  String get religiousContentIstighfar => 'الاستغفار';
+
+  @override
+  String get religiousContentDhikr => 'الذكر';
+
+  @override
+  String get religiousContentHadith => 'حديث موثّق المصدر';
+
+  @override
+  String get religiousContentAll => 'الكل';
+
+  @override
+  String get religiousReminderSound => 'الصوت';
+
+  @override
+  String get religiousReminderVibration => 'الاهتزاز';
+
+  @override
+  String get religiousReminderPause => 'إيقاف مؤقت';
+
+  @override
+  String get religiousReminderPause1h => 'إيقاف ساعة';
+
+  @override
+  String get religiousReminderPauseToday => 'إيقاف لآخر اليوم';
+
+  @override
+  String get religiousReminderPaused => 'التذكيرات الدينية متوقفة مؤقتًا';
+
+  @override
+  String get religiousReminderResume => 'استئناف التذكيرات';
 }
