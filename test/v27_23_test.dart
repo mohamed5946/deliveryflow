@@ -175,12 +175,12 @@ void main() {
       expect(otp, anyOf(contains('GlassCard'), contains('GlassButton')));
     });
 
-    test('registration gate uses the shared OTP widget, no raw field',
+    test('registration gate uses Design C invite entry, no raw field',
         () {
       final src =
           File('lib/features/registration/registration_screen.dart')
               .readAsStringSync();
-      expect(src, contains('GlassOtpEntry'));
+      expect(src, contains('InviteEntry'));
       expect(src, isNot(contains('TextField')));
     });
   });
