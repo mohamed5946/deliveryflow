@@ -120,3 +120,69 @@ jobs:
           path: deliveryflow-elite-trial-arm64.apk
           if-no-files-found: error
           retention-days: 14
+
+  invite-generator-trial:
+    name: Invite Generator trial APK (arm64, no release)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/invite-generator
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.47.7 (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Format check (generator)
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze generator
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test generator
+        run: flutter test
+
+      - name: Build generator trial APK (profile, arm64-v8a only)
+        run: >-
+          flutter build apk --profile
+          --target-platform android-arm64 --split-per-abi
+
+      - name: Verify generator APK identity and ABI
+        run: |
+          apk=$(ls build/app/outputs/flutter-apk/*arm64-v8a*profile*.apk | head -n 1)
+          test -n "$apk"
+          unzip -l "$apk" > /tmp/generator-apk-list.txt
+          grep -q 'lib/arm64-v8a/' /tmp/generator-apk-list.txt
+          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' /tmp/generator-apk-list.txt; then
+            echo 'Unexpected non-arm64 native library in generator APK' >&2
+            exit 1
+          fi
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
+          "$aapt" dump badging "$apk" | tee /tmp/generator-badging.txt
+          grep -q "package: name='com.valor.invite_generator.trial'" /tmp/generator-badging.txt
+          grep -q "application-label:'DF Invite TRIAL'" /tmp/generator-badging.txt
+          cp "$apk" "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
+          sha256sum "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
+          stat -c 'bytes=%s' "$GITHUB_WORKSPACE/df-invite-generator-trial-arm64.apk"
+
+      - name: Upload generator trial APK artifact (no release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: df-invite-generator-trial-arm64
+          path: df-invite-generator-trial-arm64.apk
+          if-no-files-found: error
+          retention-days: 14

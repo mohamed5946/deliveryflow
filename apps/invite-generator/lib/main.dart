@@ -37,7 +37,7 @@ class InviteGeneratorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'DF Invite Generator',
+      title: 'DF Invite TRIAL',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -299,7 +299,9 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _header(),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
+                  const _TrialBanner(),
+                  const SizedBox(height: 16),
                   _codeCard(),
                   const SizedBox(height: 16),
                   _settingsCard(),
@@ -330,7 +332,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
               ),
             ),
             Text(
-              'مولّد أكواد الدعوة — للمالك فقط',
+              'مولّد أكواد الدعوة — نسخة تجربة للمالك فقط',
               style: TextStyle(color: Color(0xB8FFFFFF), fontSize: 12.5),
             ),
           ],
@@ -771,4 +773,39 @@ class _CountdownRingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CountdownRingPainter old) =>
       old.fraction != fraction || old.color != color;
+}
+
+
+class _TrialBanner extends StatelessWidget {
+  const _TrialBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('trialBanner'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7D6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD4A017)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.science_outlined, color: Color(0xFF7A5A00)),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'نسخة تجربة: الأكواد الحية هتشتغل بعد نشر خدمة Cloudflare. '
+              'حاليًا صفحة إدخال الكود في DeliveryFlow بتتحقق محليًا للمحاكاة فقط.',
+              style: TextStyle(
+                color: Color(0xFF4A3700),
+                height: 1.6,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

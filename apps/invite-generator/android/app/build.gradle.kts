@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.valor.invite_generator"
+        applicationId = "com.valor.invite_generator.trial"
         // 23+: Android Keystore AES-GCM (owner-key storage).
         minSdk = 23
         targetSdk = flutter.targetSdkVersion
