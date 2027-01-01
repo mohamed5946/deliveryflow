@@ -17,7 +17,7 @@ name: Elite Trial (side branch, no release)
 
 on:
   push:
-    branches: [elite-perf]
+    branches: [elite-trial, elite-perf]
   workflow_dispatch:
 
 permissions:
