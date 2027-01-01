@@ -14,8 +14,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get activeSession => 'Active session';
 
-  @override
-  String get appSection => 'Application';
 
   @override
   String get appTitle => 'DeliveryFlow';
@@ -158,8 +156,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tapToAddPhoto => 'Tap to add photo';
 
-  @override
-  String get helpSupport => 'Help & Support';
 
   @override
   String get quickActions => 'Quick actions';
@@ -209,8 +205,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get greetingHello => 'Hello';
 
-  @override
-  String get reportsMenu => 'Reports & Statistics';
 
   @override
   String get callUs => 'Call us';
@@ -1169,8 +1163,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get weeklyScheduleNotif => 'Weekly schedule reminder';
 
-  @override
-  String get notifTime => 'Notification time';
 
   @override
   String get splashLoading => 'Loading...';
@@ -1750,4 +1742,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postUpdateWelcomeDone => 'Consider it done';
+
+  @override
+  String get settingsGroupAccountWork => 'Account & work';
+
+  @override
+  String get settingsGroupDeliveryLocation => 'Delivery & location';
+
+  @override
+  String get settingsGroupNotificationsReminders => 'Notifications & reminders';
+
+  @override
+  String get settingsGroupAppearanceLanguage => 'Appearance & language';
+
+  @override
+  String get settingsGroupSecurityPrivacy => 'Security & privacy';
+
+  @override
+  String get settingsGroupDataSync => 'Data & sync';
+
+  @override
+  String get settingsGroupSupportDiagnostics => 'Support & diagnostics';
+
+  @override
+  String get cloudAccountLabel => 'Cloud account';
+
+  @override
+  String get managementLabel => 'Management';
+
+  @override
+  String get religiousReminders => 'Religious reminders';
+
+  @override
+  String get religiousRemindersDesc => 'A gentle reminder during your shift; never while on an order or navigating.';
+
+  @override
+  String get religiousReminderInterval => 'How often?';
+
+  @override
+  String get religiousReminderEvery30 => 'Every 30 minutes';
+
+  @override
+  String get religiousReminderEvery60 => 'Every hour';
+
+  @override
+  String get religiousReminderEvery120 => 'Every 2 hours';
+
+  @override
+  String get religiousReminderContent => 'Reminder type';
+
+  @override
+  String get religiousContentSalawat => 'Salawat';
+
+  @override
+  String get religiousContentIstighfar => 'Istighfar';
+
+  @override
+  String get religiousContentDhikr => 'Dhikr';
+
+  @override
+  String get religiousContentHadith => 'Verified-source hadith';
+
+  @override
+  String get religiousContentAll => 'All';
+
+  @override
+  String get religiousReminderSound => 'Sound';
+
+  @override
+  String get religiousReminderVibration => 'Vibration';
+
+  @override
+  String get religiousReminderPause => 'Pause';
+
+  @override
+  String get religiousReminderPause1h => 'Pause for 1 hour';
+
+  @override
+  String get religiousReminderPauseToday => 'Pause until end of day';
+
+  @override
+  String get religiousReminderPaused => 'Religious reminders are paused';
+
+  @override
+  String get religiousReminderResume => 'Resume reminders';
 }

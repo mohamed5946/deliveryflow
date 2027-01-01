@@ -9,13 +9,11 @@ import 'package:deliveryflow/core/update/app_update_flow.dart';
 import 'package:deliveryflow/core/update/updates_screen.dart';
 import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:deliveryflow/theme/app_theme.dart';
-import 'package:deliveryflow/theme/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -315,60 +313,6 @@ void main() {
       expect(tester.widget<Switch>(switchFinder).value, isFalse);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(AppUpdateFlow.autoCheckKey), isFalse);
-    });
-  });
-
-  group('Updates settings row (v27.38)', () {
-    testWidgets(
-        'row looks like its siblings and navigates to the Updates screen',
-        (tester) async {
-      final db = await _tempDb(tester);
-      final service = _GatedUpdateService(gate: Completer());
-      final flow = await _flow(service);
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => const Scaffold(
-              body: Center(child: UpdatesHubRow()),
-            ),
-          ),
-          GoRoute(
-            path: '/updates',
-            builder: (context, state) => UpdatesScreen(
-              service: service,
-              flow: flow,
-            ),
-          ),
-        ],
-      );
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _settingsOverrides(db),
-          child: MaterialApp.router(
-            theme: AppTheme.light(),
-            locale: const Locale('en'),
-            supportedLocales: const [Locale('ar'), Locale('en')],
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            routerConfig: router,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // Sibling-row shape: icon + label + chevron, NOT a button.
-      expect(find.byIcon(Icons.system_update_rounded), findsOneWidget);
-      expect(find.text('Updates'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
-      expect(find.byType(GlassButton), findsNothing);
-      await tester.tap(find.text('Updates'));
-      await tester.pumpAndSettle();
-      expect(find.text('Check for updates'), findsOneWidget);
-      expect(find.text('Current version'), findsOneWidget);
     });
   });
 }

@@ -1,15 +1,16 @@
 import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
 import '../../theme/design_system.dart';
-import '../../theme/pressable.dart';
 import 'app_update.dart';
 import 'app_update_flow.dart';
 
-/// v27.38: the dedicated Updates screen + its settings-list row.
+/// v27.38: the dedicated Updates screen. Its settings entry is
+/// the التحديثات row inside البيانات والمزامنة in the profile
+/// groups (the old standalone hub-row widget was removed with the
+/// 7-group reorganisation — one entry, one place).
 ///
 /// WHY THIS SCREEN EXISTS (field report 2026-10-30): v27.37 put a
 /// standalone blue "Check for updates" button at the very bottom of
@@ -273,51 +274,6 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen> {
                 ],
               ),
             ),
-    );
-  }
-}
-
-/// v27.38: the "Updates" settings row for the My Account list.
-///
-/// Rendered EXACTLY like the sibling rows (same GlassCard + row
-/// layout as _menuRow in the profile hub: blue icon, semibold label,
-/// chevron) — the v27.37 standalone bottom button is gone. Tapping
-/// pushes the Updates screen via the app router. Kept as a separate
-/// widget (rather than inline hub code) so its shape + navigation
-/// are widget-testable without pumping the whole profile hub.
-class UpdatesHubRow extends StatelessWidget {
-  const UpdatesHubRow({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context);
-    return GlassCard(
-      child: Pressable(
-        onTap: () => context.push('/updates'),
-        borderRadius: BorderRadius.circular(GlassTokens.radiusS),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          child: Row(
-            children: [
-              const Icon(Icons.system_update_rounded,
-                  color: LiquidPalette.primaryBlue, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(l10n.updates,
-                    style: text.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: scheme.onSurface.withValues(alpha: 0.35),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

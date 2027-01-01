@@ -162,6 +162,24 @@ class UserSettings extends HiveObject {
   // bonuses, day totals); default false. v27.41: the DISTANCE bonus
   // is NOT gated by this setting — completed, returned and cancelled
   // orders always earn it alike (see buildWeeklyReport).
+  // --- Religious reminders (elite-settings trial) ---
+  // Additive fields 57-62: old rows read the defaults below, so no
+  // migration. They mirror ReligiousReminderSettings
+  // (lib/features/reminders/religious_reminders.dart); the content
+  // type is stored as the enum index (4 = all, the model default)
+  // and the pause deadline as epoch millis (0 = not paused).
+  @HiveField(57)
+  bool religiousRemindersEnabled;
+  @HiveField(58)
+  int religiousReminderIntervalMinutes; // 30, 60 or 120
+  @HiveField(59)
+  int religiousReminderContentType; // ReminderContentType index
+  @HiveField(60)
+  bool religiousReminderSound;
+  @HiveField(61)
+  bool religiousReminderVibration;
+  @HiveField(62)
+  int religiousReminderPausedUntilMillis; // 0 = not paused
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
@@ -478,6 +496,12 @@ class UserSettings extends HiveObject {
     this.perOrderPricingEnabled = false,
     String? orderPricePeriodsJson,
     this.countReturnedAsNormal = false,
+    this.religiousRemindersEnabled = false,
+    this.religiousReminderIntervalMinutes = 60,
+    this.religiousReminderContentType = 4,
+    this.religiousReminderSound = false,
+    this.religiousReminderVibration = false,
+    this.religiousReminderPausedUntilMillis = 0,
   })  : flatBonusPeriodsJson = flatBonusPeriodsJson ?? '',
         distanceBonusPeriodsJson = distanceBonusPeriodsJson ?? '',
         orderPricePeriodsJson = orderPricePeriodsJson ?? '',
@@ -542,6 +566,14 @@ class UserSettings extends HiveObject {
         'perOrderPricingEnabled': perOrderPricingEnabled,
         'orderPricePeriodsJson': orderPricePeriodsJson,
         'countReturnedAsNormal': countReturnedAsNormal,
+        'religiousRemindersEnabled': religiousRemindersEnabled,
+        'religiousReminderIntervalMinutes':
+            religiousReminderIntervalMinutes,
+        'religiousReminderContentType': religiousReminderContentType,
+        'religiousReminderSound': religiousReminderSound,
+        'religiousReminderVibration': religiousReminderVibration,
+        'religiousReminderPausedUntilMillis':
+            religiousReminderPausedUntilMillis,
         'schemaVersion': kSchemaVersion,
       };
 
@@ -635,6 +667,20 @@ class UserSettings extends HiveObject {
             (json['orderPricePeriodsJson'] as String?) ?? '',
         countReturnedAsNormal:
             (json['countReturnedAsNormal'] as bool?) ?? false,
+        religiousRemindersEnabled:
+            (json['religiousRemindersEnabled'] as bool?) ?? false,
+        religiousReminderIntervalMinutes:
+            (json['religiousReminderIntervalMinutes'] as num?)?.toInt() ??
+                60,
+        religiousReminderContentType:
+            (json['religiousReminderContentType'] as num?)?.toInt() ?? 4,
+        religiousReminderSound:
+            (json['religiousReminderSound'] as bool?) ?? false,
+        religiousReminderVibration:
+            (json['religiousReminderVibration'] as bool?) ?? false,
+        religiousReminderPausedUntilMillis:
+            (json['religiousReminderPausedUntilMillis'] as num?)?.toInt() ??
+                0,
       );
 }
 
@@ -707,13 +753,19 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       perOrderPricingEnabled: (fields[54] as bool?) ?? false,
       orderPricePeriodsJson: (fields[55] as String?) ?? '',
       countReturnedAsNormal: (fields[56] as bool?) ?? false,
+      religiousRemindersEnabled: (fields[57] as bool?) ?? false,
+      religiousReminderIntervalMinutes: (fields[58] as int?) ?? 60,
+      religiousReminderContentType: (fields[59] as int?) ?? 4,
+      religiousReminderSound: (fields[60] as bool?) ?? false,
+      religiousReminderVibration: (fields[61] as bool?) ?? false,
+      religiousReminderPausedUntilMillis: (fields[62] as int?) ?? 0,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(56)
+      ..writeByte(62)
       ..writeByte(0)
       ..write(obj.displayName)
       ..writeByte(1)
@@ -825,7 +877,19 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(55)
       ..write(obj.orderPricePeriodsJson)
       ..writeByte(56)
-      ..write(obj.countReturnedAsNormal);
+      ..write(obj.countReturnedAsNormal)
+      ..writeByte(57)
+      ..write(obj.religiousRemindersEnabled)
+      ..writeByte(58)
+      ..write(obj.religiousReminderIntervalMinutes)
+      ..writeByte(59)
+      ..write(obj.religiousReminderContentType)
+      ..writeByte(60)
+      ..write(obj.religiousReminderSound)
+      ..writeByte(61)
+      ..write(obj.religiousReminderVibration)
+      ..writeByte(62)
+      ..write(obj.religiousReminderPausedUntilMillis);
   }
 }
 

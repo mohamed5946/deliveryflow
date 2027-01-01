@@ -16,7 +16,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/database/models.dart';
-import '../../core/update/updates_screen.dart';
 import '../../core/app_lock/app_lock_service.dart';
 import '../../core/cloud/cloud_providers.dart';
 import '../../core/developer/developer_mode.dart';
@@ -32,6 +31,7 @@ import '../../theme/bin_eating_delete_button.dart';
 import '../../theme/top_snack_bar.dart';
 import '../../theme/pressable.dart';
 import '../registration/glass_otp.dart';
+import '../reminders/religious_reminders.dart';
 
 /// Profile / account hub: the single settings control center.
 /// Replaces the standalone settings page — the bottom-nav "حسابي" tab
@@ -720,128 +720,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Future<void> _showSheet(Widget body) {
-    return showGlassBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _SheetShell(child: body),
-    );
-  }
-
-  void _showNotificationsSheet(UserSettings settings) {
-    final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(settingsProvider.notifier);
-    final dailyTime = TimeOfDay(
-        hour: settings.dailyReminderHour, minute: settings.dailyReminderMinute);
-    _showSheet(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _sheetTitle(l10n.notificationsSection),
-          const SizedBox(height: 12),
-          ..._notificationRows(
-            l10n: l10n,
-            settings: settings,
-            notifier: notifier,
-            dailyTime: dailyTime,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showHelpSheet() {
-    final l10n = AppLocalizations.of(context);
-    _showSheet(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _sheetTitle(l10n.helpSupport),
-          const SizedBox(height: 12),
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _infoRow(
-                  icon: Icons.info_rounded,
-                  label: l10n.aboutApp,
-                  value: _versionValue(l10n),
-                ),
-                const SizedBox(height: 4),
-                _infoRow(
-                  icon: Icons.brush_rounded,
-                  label: l10n.designedBy,
-                  value: l10n.designerName,
-                  wrapValue: true,
-                ),
-                const SizedBox(height: 4),
-                _valueRow(
-                  icon: Icons.email_rounded,
-                  label: l10n.emailLabel,
-                  value: _supportEmail,
-                  onTap: _openSupportEmail,
-                ),
-                const SizedBox(height: 4),
-                _infoRow(
-                  icon: Icons.phone_rounded,
-                  label: l10n.contactLabel,
-                  value: '01557887719',
-                ),
-                const SizedBox(height: 12),
-                GlassButton(
-                  label: l10n.callUs,
-                  icon: Icons.call_rounded,
-                  onPressed: () => launchUrl(Uri.parse('tel:01557887719')),
-                ),
-                const SizedBox(height: 12),
-                // v27.20: Mohamed's public portfolio website — opens
-                // in the browser; falls back to copying the link
-                // (never a dead button), like _openSupportEmail.
-                GlassButton(
-                  label: l10n.portfolioWebsite,
-                  icon: Icons.language_rounded,
-                  primary: false,
-                  onPressed: _openPortfolioWebsite,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Build ──────────────────────────────────────────────────
-
-  @override
-  // ── Build: profile hub (v27.26) ─────────────────────────────
+  // ── Build: 7 grouped settings cards (elite-settings trial) ─────
   //
-  // v27.26 restructure: the old build was one ~1000-line scroll with a
-  // dozen titled boxes. The hub now keeps the identity card on top and
-  // a menu of the section titles; tapping a title pushes a dedicated
-  // detail page ([_ProfileDetailPage]) holding EXACTLY that section's
-  // controls, moved not duplicated. Section list (11 rows — Mohamed
-  // said "ten" approximately; these are the actual sections in code):
-  // quick links, appearance (+ theme presets), automatic navigation,
-  // notifications, language, time format, work preferences, salary,
-  // data management, about, developer mode. Appearance merges the
-  // theme rows and the presets grid (the "اختار الثيم" heading is kept
-  // inside that screen); the about row uses the existing aboutApp
-  // label so it does not duplicate the quick-links "التطبيق" title.
+  // The menu is exactly seven floating cards, each with its Arabic
+  // title inside the card and its items inside the same card — no
+  // detail pages, no sheets. Frequent/important groups first,
+  // rare/dangerous items low inside their group (clear-all last in
+  // Data, developer tools last in Support). Every control that was
+  // reachable in the old 11-section hub lives in exactly one group:
+  //   1 الحساب والشغل      identity/setup, cloud, management,
+  //                        work preferences, salary
+  //   2 التوصيل والموقع    automatic navigation, mart location
+  //   3 الإشعارات والتذكيرات notifications + religious reminders
+  //   4 المظهر واللغة      theme mode, presets, language, time format
+  //   5 الأمان والخصوصية   app lock, privacy note
+  //   6 البيانات والمزامنة export, backup, restore, counts, updates,
+  //                        clear-all (last, destructive)
+  //   7 الدعم والتشخيص     about/contact/call, developer mode,
+  //                        developer-only diagnostics
+  // Duplicates removed in this reorganisation: the quick-links
+  // section (reports = bottom-nav tab, notifications + help were
+  // second copies of the notifications/about controls), the help
+  // sheet (same rows as About; its call button moved here), the
+  // notifications sheet, and the second daily-reminder time row
+  // (two rows edited the same fields).
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    // v27.33: the Management hub card is visible ONLY to signed-in
-    // managers; drivers never see it (and cannot open the route —
-    // the Management screen itself denies them too).
+    // v27.33: Management is visible ONLY to signed-in managers, and
+    // never while mustChangePassword is set (forced-change gate).
     final cloudAccount = ref.watch(cloudAccountProvider).account;
+    final showManagement = cloudAccount != null &&
+        cloudAccount.isManager &&
+        !cloudAccount.mustChangePassword;
 
     // Keep the header name field in sync with the stored name when it
-    // changes elsewhere (e.g. the first-run setup card below).
+    // changes elsewhere (e.g. the first-run setup fields below).
     if (!_nameFocus.hasFocus && _nameCtrl.text != settings.displayName) {
       _nameCtrl.text = settings.displayName;
     }
@@ -851,251 +767,123 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         top: true,
         bottom: false,
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
+          // First-entry stagger only: StaggeredScope marks each card
+          // seen once; scrolling back or switching tabs never
+          // re-hides a card that was already shown.
+          child: StaggeredScope(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _groupCard(
+                  index: 0,
+                  id: 'accountWork',
+                  icon: Icons.account_circle_rounded,
+                  title: l10n.settingsGroupAccountWork,
+                  children: _accountWorkChildren(
+                      l10n, settings, showManagement),
+                ),
+                _groupCard(
+                  index: 1,
+                  id: 'deliveryLocation',
+                  icon: Icons.delivery_dining_rounded,
+                  title: l10n.settingsGroupDeliveryLocation,
+                  children: _deliveryChildren(context, ref),
+                ),
+                _groupCard(
+                  index: 2,
+                  id: 'notificationsReminders',
+                  icon: Icons.notifications_rounded,
+                  title: l10n.settingsGroupNotificationsReminders,
+                  children: _notificationRows(
+                    l10n: l10n,
+                    settings: settings,
+                    notifier: ref.read(settingsProvider.notifier),
+                    dailyTime: TimeOfDay(
+                        hour: settings.dailyReminderHour,
+                        minute: settings.dailyReminderMinute),
+                  ),
+                ),
+                _groupCard(
+                  index: 3,
+                  id: 'appearanceLanguage',
+                  icon: Icons.palette_rounded,
+                  title: l10n.settingsGroupAppearanceLanguage,
+                  children: _appearanceChildren(context, ref),
+                ),
+                _groupCard(
+                  index: 4,
+                  id: 'securityPrivacy',
+                  icon: Icons.shield_rounded,
+                  title: l10n.settingsGroupSecurityPrivacy,
+                  children: _securityChildren(l10n, settings),
+                ),
+                _groupCard(
+                  index: 5,
+                  id: 'dataSync',
+                  icon: Icons.folder_copy_rounded,
+                  title: l10n.settingsGroupDataSync,
+                  children: _dataRows(context, ref),
+                ),
+                _groupCard(
+                  index: 6,
+                  id: 'supportDiagnostics',
+                  icon: Icons.support_agent_rounded,
+                  title: l10n.settingsGroupSupportDiagnostics,
+                  children: _supportChildren(context, ref),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One floating settings group card: clear title inside the card,
+  /// its items below it in the same card.
+  Widget _groupCard({
+    required int index,
+    required String id,
+    required IconData icon,
+    required String title,
+    required List<Widget> children,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return StaggeredItem(
+      index: index,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: GlassCard(
+          key: ValueKey('settingsGroup-$id'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── أول مرة: إعداد الحساب ───────────────────────
-              if (settings.displayName.isEmpty) ...[
-                _setupCard(l10n, settings),
-                const SizedBox(height: 12),
-              ],
-              // ── بطاقة الهوية ───────────────────────────────
-              _identityCard(l10n, settings),
-              const SizedBox(height: 12),
-              // ── قائمة الأقسام: بطاقة مستقلة لكل قسم ──
-              // v27.31: separated cards (one card per section,
-              // like the Weekly schedule day cards) + staggered
-              // entrance with tab replay (TabReplayScope).
-              TabReplayScope(
-                tabIndex: 4,
-                child: StaggeredScope(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StaggeredItem(
-                        index: 0,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-quick'),
-                            child: _hubRow(
-                              icon: Icons.apps_rounded,
-                              title: l10n.appSection,
-                              sectionId: 'quick',
-                              bodyBuilder: _quickLinksBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 1,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-appearance'),
-                            child: _hubRow(
-                              icon: Icons.palette_rounded,
-                              title: l10n.appearanceSection,
-                              sectionId: 'appearance',
-                              bodyBuilder: _appearanceBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 2,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-autoNav'),
-                            child: _hubRow(
-                              icon: Icons.navigation_rounded,
-                              title: l10n.autoNavSection,
-                              sectionId: 'autoNav',
-                              bodyBuilder: _autoNavBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 3,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-notifications'),
-                            child: _hubRow(
-                              icon: Icons.notifications_rounded,
-                              title: l10n.notificationsSection,
-                              sectionId: 'notifications',
-                              bodyBuilder: _notificationsBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 4,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-language'),
-                            child: _hubRow(
-                              icon: Icons.language_rounded,
-                              title: l10n.languageSection,
-                              sectionId: 'language',
-                              bodyBuilder: _languageBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 5,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-timeFormat'),
-                            child: _hubRow(
-                              icon: Icons.schedule_rounded,
-                              title: l10n.timeFormatSection,
-                              sectionId: 'timeFormat',
-                              bodyBuilder: _timeFormatBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 6,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-workPrefs'),
-                            child: _hubRow(
-                              icon: Icons.work_outline_rounded,
-                              title: l10n.workPrefsSection,
-                              sectionId: 'workPrefs',
-                              bodyBuilder: _workPrefsBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 7,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-salary'),
-                            child: _hubRow(
-                              icon: Icons.payments_rounded,
-                              title: l10n.salarySection,
-                              sectionId: 'salary',
-                              bodyBuilder: _salaryBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 8,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-data'),
-                            child: _hubRow(
-                              icon: Icons.folder_copy_rounded,
-                              title: l10n.dataSection,
-                              sectionId: 'data',
-                              bodyBuilder: _dataBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 9,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-about'),
-                            child: _hubRow(
-                              icon: Icons.info_rounded,
-                              title: l10n.aboutApp,
-                              sectionId: 'about',
-                              bodyBuilder: _aboutBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      StaggeredItem(
-                        index: 10,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-developer'),
-                            child: _hubRow(
-                              icon: Icons.code_rounded,
-                              title: l10n.developerMode,
-                              sectionId: 'developer',
-                              bodyBuilder: _developerBody,
-                            ),
-                          ),
-                        ),
-                      ),
-                      // v27.33: cloud account (always visible) +
-                      // Management (managers only, see above).
-                      StaggeredItem(
-                        index: 11,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GlassCard(
-                            key: const ValueKey('hubCard-cloud'),
-                            child: _menuRow(
-                              icon: Icons.cloud_rounded,
-                              label: 'Cloud account',
-                              onTap: () => context.push('/cloud-account'),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // v27.33: Management hub card — managers only,
-                      // and never while mustChangePassword is set
-                      // (forced-change gate: no dashboard access
-                      // until the password is changed).
-                      if (cloudAccount != null &&
-                          cloudAccount.isManager &&
-                          !cloudAccount.mustChangePassword)
-                        StaggeredItem(
-                          index: 12,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: GlassCard(
-                              key: const ValueKey('hubCard-management'),
-                              child: _menuRow(
-                                icon: Icons.supervisor_account_rounded,
-                                label: 'Management',
-                                onTap: () => context.push('/management'),
-                              ),
-                            ),
-                          ),
-                        ),
-                      // v27.38: "Updates" ROW like the sibling rows
-                      // (icon + label + chevron) — replaces the
-                      // v27.37 standalone bottom button, whose
-                      // dialog-based check blanked the screen (see
-                      // UpdatesScreen). Tapping opens the dedicated
-                      // Updates screen, which owns the check button,
-                      // the installed version, and the Automatic
-                      // Updates toggle.
-                      const StaggeredItem(
-                        index: 13,
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: UpdatesHubRow(
-                              key: ValueKey('hubCard-updates')),
-                        ),
-                      ),
-                    ],
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color:
+                          LiquidPalette.primaryBlue.withValues(alpha: 0.12),
+                      borderRadius:
+                          BorderRadius.circular(GlassTokens.radiusS),
+                    ),
+                    child: Icon(icon,
+                        color: LiquidPalette.primaryBlue, size: 22),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(title,
+                        style: text.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              ...children,
             ],
           ),
         ),
@@ -1103,225 +891,308 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// One hub menu row: icon + section title + chevron. Tapping pushes
-  /// the section's detail page; back returns to this hub.
-  Widget _hubRow({
-    required IconData icon,
-    required String title,
-    required String sectionId,
-    required _SectionBodyBuilder bodyBuilder,
-  }) {
-    return _menuRow(
-      icon: icon,
-      label: title,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => _ProfileDetailPage(
-            title: title,
-            bodyBuilder: bodyBuilder,
-          ),
+  /// Small sub-heading inside a group card (e.g. المرتب inside
+  /// الحساب والشغل). Never repeats the group title.
+  Widget _subhead(String title) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Text(title,
+          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+    );
+  }
+
+  List<Widget> _accountWorkChildren(
+      AppLocalizations l10n, UserSettings settings, bool showManagement) {
+    return [
+      // First run: setup fields. Afterwards: the identity row. One
+      // of the two, never both (they used to stack as two cards
+      // with the same photo + name fields).
+      if (settings.displayName.isEmpty)
+        _setupCard(l10n, settings)
+      else
+        _identityCard(l10n, settings),
+      const SizedBox(height: 8),
+      _menuRow(
+        icon: Icons.cloud_rounded,
+        label: l10n.cloudAccountLabel,
+        onTap: () => context.push('/cloud-account'),
+      ),
+      if (showManagement)
+        _menuRow(
+          icon: Icons.supervisor_account_rounded,
+          label: l10n.managementLabel,
+          onTap: () => context.push('/management'),
         ),
-      ),
-    );
+      _subhead(l10n.workPrefsSection),
+      ..._workPrefsRows(context, ref),
+      _subhead(l10n.salarySection),
+      ..._salaryRows(context, ref),
+    ];
   }
 
-  // ── Detail-screen bodies (moved, not rewritten) ───────────────
-  //
-  // Each body is built inside the detail page with live settings
-  // (ref.watch), so toggles and values stay current after any change
-  // — the hub only passes the builder, never a snapshot.
-
-  Widget _quickLinksBody(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
-    return GlassCard(
-      child: Column(
-        children: [
-          _menuRow(
-            icon: Icons.bar_chart_rounded,
-            label: l10n.reportsMenu,
-            onTap: () => ctx.go('/reports'),
-          ),
-          const SizedBox(height: 4),
-          _menuRow(
-            icon: Icons.notifications_none_rounded,
-            label: l10n.notificationsSection,
-            onTap: () => _showNotificationsSheet(settings),
-          ),
-          const SizedBox(height: 4),
-          _menuRow(
-            icon: Icons.support_agent_rounded,
-            label: l10n.helpSupport,
-            onTap: _showHelpSheet,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _appearanceBody(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _deliveryChildren(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GlassCard(
-          child: Column(
-            children: [
-              Builder(
-                builder: (rowCtx) => _radioRow(
-                  icon: Icons.brightness_auto_rounded,
-                  label: l10n.themeSystem,
-                  selected: settings.themeMode == 0,
-                  onTap: () => _onThemeModeTap(0, rowCtx),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Builder(
-                builder: (rowCtx) => _radioRow(
-                  icon: Icons.wb_sunny_rounded,
-                  label: l10n.themeLight,
-                  selected: settings.themeMode == 1,
-                  onTap: () => _onThemeModeTap(1, rowCtx),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Builder(
-                builder: (rowCtx) => _radioRow(
-                  icon: Icons.nightlight_rounded,
-                  label: l10n.themeDark,
-                  selected: settings.themeMode == 2,
-                  onTap: () => _onThemeModeTap(2, rowCtx),
-                ),
-              ),
-            ],
+    return [
+      _subhead(l10n.autoNavSection),
+      _radioRow(
+        icon: Icons.navigation_rounded,
+        label: l10n.autoNavInApp,
+        selected: settings.autoNavMode == 0,
+        onTap: () => notifier.update((s) => s..autoNavMode = 0),
+      ),
+      const SizedBox(height: 4),
+      _radioRow(
+        icon: Icons.map_rounded,
+        label: l10n.autoNavGoogleMaps,
+        selected: settings.autoNavMode == 1,
+        onTap: () => notifier.update((s) => s..autoNavMode = 1),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        l10n.autoNavGoogleMapsDesc,
+        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+              color: Theme.of(ctx)
+                  .textTheme
+                  .bodySmall
+                  ?.color
+                  ?.withValues(alpha: 0.6),
+            ),
+      ),
+      const SizedBox(height: 4),
+          _valueRow(
+            icon: Icons.store_rounded,
+            label: l10n.martLocationLabel,
+            value: settings.hasMart
+                ? '${settings.martLat!.toStringAsFixed(5)}, '
+                    '${settings.martLng!.toStringAsFixed(5)}'
+                : l10n.martNotSaved,
+            onTap: () => ctx.push('/mart-picker'),
           ),
+    ];
+  }
+
+  List<Widget> _appearanceChildren(BuildContext ctx, WidgetRef ref) {
+    final l10n = AppLocalizations.of(ctx);
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    return [
+      _subhead(l10n.appearanceSection),
+      Builder(
+        builder: (rowCtx) => _radioRow(
+          icon: Icons.brightness_auto_rounded,
+          label: l10n.themeSystem,
+          selected: settings.themeMode == 0,
+          onTap: () => _onThemeModeTap(0, rowCtx),
         ),
-        const SizedBox(height: 12),
-        _section(l10n.chooseTheme),
-        _presetsGrid(settings, notifier),
+      ),
+      const SizedBox(height: 4),
+      Builder(
+        builder: (rowCtx) => _radioRow(
+          icon: Icons.wb_sunny_rounded,
+          label: l10n.themeLight,
+          selected: settings.themeMode == 1,
+          onTap: () => _onThemeModeTap(1, rowCtx),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Builder(
+        builder: (rowCtx) => _radioRow(
+          icon: Icons.nightlight_rounded,
+          label: l10n.themeDark,
+          selected: settings.themeMode == 2,
+          onTap: () => _onThemeModeTap(2, rowCtx),
+        ),
+      ),
+      _subhead(l10n.chooseTheme),
+      _presetsGrid(settings, notifier),
+      _subhead(l10n.languageSection),
+      _radioRow(
+        icon: Icons.language_rounded,
+        label: 'العربية',
+        selected: settings.languageCode == 'ar',
+        onTap: () => notifier.update((s) => s..languageCode = 'ar'),
+      ),
+      const SizedBox(height: 4),
+      _radioRow(
+        icon: Icons.language_rounded,
+        label: 'English',
+        selected: settings.languageCode == 'en',
+        onTap: () => notifier.update((s) => s..languageCode = 'en'),
+      ),
+      _subhead(l10n.timeFormatSection),
+      _radioRow(
+        icon: Icons.schedule_rounded,
+        label: l10n.timeFormatSystem,
+        selected: settings.timeFormat == 0,
+        onTap: () => notifier.update((s) => s..timeFormat = 0),
+      ),
+      const SizedBox(height: 4),
+      _radioRow(
+        icon: Icons.schedule_rounded,
+        label: l10n.timeFormat24,
+        selected: settings.timeFormat == 1,
+        onTap: () => notifier.update((s) => s..timeFormat = 1),
+      ),
+      const SizedBox(height: 4),
+      _radioRow(
+        icon: Icons.schedule_rounded,
+        label: l10n.timeFormat12,
+        selected: settings.timeFormat == 2,
+        onTap: () => notifier.update((s) => s..timeFormat = 2),
+      ),
+    ];
+  }
+
+  List<Widget> _securityChildren(
+      AppLocalizations l10n, UserSettings settings) {
+    final notifier = ref.read(settingsProvider.notifier);
+    return [
+      _toggleRow(
+        icon: Icons.fingerprint_rounded,
+        label: l10n.appLock,
+        value: settings.appLockEnabled,
+        enabled: _appLockAvailable != false,
+        onChanged: (v) async {
+          if (!v) {
+            await notifier.update((s) => s..appLockEnabled = false);
+            return;
+          }
+          final service = ref.read(appLockServiceProvider);
+          final log = ref.read(appLogServiceProvider);
+          final enrolled = await service.enrolledBiometrics();
+          final enrolledNames = enrolled.map((b) => b.name).join(', ');
+          log.info(
+            AppLogCategory.settings,
+            'App lock enable: enrolled biometrics before attempt: '
+            '${enrolledNames.isEmpty ? '(none)' : enrolledNames}',
+          );
+          if (!await service.canUseLock()) {
+            log.warn(
+              AppLogCategory.settings,
+              'App lock enable refused: OS reports no auth capability',
+            );
+            if (mounted) {
+              showTopSnackBar(context, l10n.appLockUnavailable);
+            }
+            return;
+          }
+          final result = await service.authenticateDetailed(
+              localizedReason: l10n.appLockAuthReason);
+          if (!mounted) return;
+          if (result.ok) {
+            await notifier.update((s) => s..appLockEnabled = true);
+            log.info(
+              AppLogCategory.settings,
+              'App lock enabled after OS auth',
+            );
+          } else {
+            log.error(
+              AppLogCategory.settings,
+              'App lock enable failed: ${result.failure}'
+              ' — ${result.detail ?? 'no exception (prompt cancelled or '
+                  'failed without an error)'}; enrolled before attempt: '
+              '${enrolledNames.isEmpty ? '(none)' : enrolledNames}',
+            );
+            showTopSnackBar(context, _appLockFailureMessage(l10n, result));
+          }
+        },
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
+        child: Text(
+          _appLockAvailable == false
+              ? l10n.appLockUnavailable
+              : l10n.appLockDesc,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.6)),
+        ),
+      ),
+      const Divider(height: 20),
+      _aboutRow(l10n),
+    ];
+  }
+
+  List<Widget> _supportChildren(BuildContext ctx, WidgetRef ref) {
+    final l10n = AppLocalizations.of(ctx);
+    final settings = ref.watch(settingsProvider);
+    return [
+      ..._aboutRows(ctx, ref),
+      const Divider(height: 20),
+      _valueRow(
+        icon: Icons.code_rounded,
+        label: l10n.developerMode,
+        value: settings.developerModeUnlocked
+            ? l10n.developerModeOn
+            : l10n.developerModeOff,
+        onTap: _onDeveloperModeTap,
+      ),
+      // Developer-only diagnostics (test notifications, status
+      // card, diagnostics log) — hidden until Developer Mode is
+      // unlocked, exactly as before; they used to hide inside the
+      // notifications section.
+      if (settings.developerModeUnlocked) ...[
+        const SizedBox(height: 4),
+        _actionRow(
+          icon: Icons.notifications_active_rounded,
+          label: l10n.testNotificationNow,
+          onTap: () => ref.read(notificationServiceProvider).showTest(
+                title: l10n.testNotificationTitle,
+                body: l10n.testNotificationBody,
+              ),
+        ),
+        _actionRow(
+          icon: Icons.timer_rounded,
+          label: l10n.testNotificationScheduled,
+          onTap: () async {
+            // v27.1: a scheduling failure must be VISIBLE — before, a
+            // throw (e.g. an exact-alarm PlatformException) vanished
+            // silently and the user just waited for a notification that
+            // was never scheduled.
+            // v27.2: the failure now shows the TECHNICAL REASON in a
+            // dialog (same pattern as the v25 share-failure dialog), not
+            // just a generic snackbar — and the attempt is in the
+            // diagnostics log either way.
+            try {
+              await ref.read(notificationServiceProvider).showScheduledTest(
+                    title: l10n.testNotificationTitle,
+                    body: l10n.testScheduledBody,
+                  );
+            } catch (e) {
+              if (!mounted) return;
+              await _showScheduledTestFailed(e);
+              return;
+            }
+            if (!mounted) return;
+            showTopSnackBar(
+              context,
+              l10n.testScheduledInstructions,
+              duration: const Duration(seconds: 6),
+            );
+          },
+        ),
+        const SizedBox(height: 4),
+        const _NotificationStatusCard(),
+        const SizedBox(height: 4),
+        _actionRow(
+          icon: Icons.receipt_long_rounded,
+          label: l10n.diagnosticsLog,
+          onTap: () => context.push('/diagnostics-log'),
+        ),
       ],
-    );
+    ];
   }
 
-  Widget _autoNavBody(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _workPrefsRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    return GlassCard(
-      child: Column(
-        children: [
-          _radioRow(
-            icon: Icons.navigation_rounded,
-            label: l10n.autoNavInApp,
-            selected: settings.autoNavMode == 0,
-            onTap: () => notifier.update((s) => s..autoNavMode = 0),
-          ),
-          const SizedBox(height: 4),
-          _radioRow(
-            icon: Icons.map_rounded,
-            label: l10n.autoNavGoogleMaps,
-            selected: settings.autoNavMode == 1,
-            onTap: () => notifier.update((s) => s..autoNavMode = 1),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.autoNavGoogleMapsDesc,
-            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(ctx)
-                      .textTheme
-                      .bodySmall
-                      ?.color
-                      ?.withValues(alpha: 0.6),
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _notificationsBody(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
-    final dailyTime = TimeOfDay(
-        hour: settings.dailyReminderHour, minute: settings.dailyReminderMinute);
-    return GlassCard(
-      child: Column(
-        children: _notificationRows(
-          l10n: l10n,
-          settings: settings,
-          notifier: notifier,
-          dailyTime: dailyTime,
-        ),
-      ),
-    );
-  }
-
-  Widget _languageBody(BuildContext ctx, WidgetRef ref) {
-    final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
-    return GlassCard(
-      child: Column(
-        children: [
-          _radioRow(
-            icon: Icons.language_rounded,
-            label: 'العربية',
-            selected: settings.languageCode == 'ar',
-            onTap: () => notifier.update((s) => s..languageCode = 'ar'),
-          ),
-          const SizedBox(height: 4),
-          _radioRow(
-            icon: Icons.language_rounded,
-            label: 'English',
-            selected: settings.languageCode == 'en',
-            onTap: () => notifier.update((s) => s..languageCode = 'en'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _timeFormatBody(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
-    return GlassCard(
-      child: Column(
-        children: [
-          _radioRow(
-            icon: Icons.schedule_rounded,
-            label: l10n.timeFormatSystem,
-            selected: settings.timeFormat == 0,
-            onTap: () => notifier.update((s) => s..timeFormat = 0),
-          ),
-          const SizedBox(height: 4),
-          _radioRow(
-            icon: Icons.schedule_rounded,
-            label: l10n.timeFormat24,
-            selected: settings.timeFormat == 1,
-            onTap: () => notifier.update((s) => s..timeFormat = 1),
-          ),
-          const SizedBox(height: 4),
-          _radioRow(
-            icon: Icons.schedule_rounded,
-            label: l10n.timeFormat12,
-            selected: settings.timeFormat == 2,
-            onTap: () => notifier.update((s) => s..timeFormat = 2),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _workPrefsBody(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
-    final notifier = ref.read(settingsProvider.notifier);
-    return GlassCard(
-      child: Column(
-        children: [
+    return [
           _valueRow(
             icon: Icons.flag_rounded,
             label: l10n.weeklyOrderGoalLabel,
@@ -1357,12 +1228,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   (s) => s..defaultBreakDurationMinutes = v?.toInt() ?? 30),
             ),
           ),
-        ],
-      ),
-    );
+        ];
   }
 
-  Widget _salaryBody(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _salaryRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
@@ -1372,9 +1241,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // modes, exactly as before.
     final perOrderPricing = settings.perOrderPricingEnabled;
     final periods = settings.orderPricePeriods;
-    return GlassCard(
-      child: Column(
-        children: [
+    return [
           _toggleRow(
             icon: Icons.schedule_rounded,
             label: l10n.perOrderPricing,
@@ -1547,34 +1414,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               },
             ),
           ),
-          const SizedBox(height: 4),
-          // v27.8: the learned mart location — the return
-          // leg's arrival geofence target. Learned from trip
-          // start points + confirmed return endpoints.
-          // v27.9: tapping opens the map picker, where the
-          // mart can also be pinned by hand (a manual pin
-          // freezes learning) or cleared entirely.
-          _valueRow(
-            icon: Icons.store_rounded,
-            label: l10n.martLocationLabel,
-            value: settings.hasMart
-                ? '${settings.martLat!.toStringAsFixed(5)}, '
-                    '${settings.martLng!.toStringAsFixed(5)}'
-                : l10n.martNotSaved,
-            onTap: () => ctx.push('/mart-picker'),
-          ),
-        ],
-      ),
-    );
+        ];
   }
 
-  Widget _dataBody(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _dataRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final db = ref.watch(databaseServiceProvider);
     final counts = db.recordCounts();
-    return GlassCard(
-      child: Column(
-        children: [
+    return [
           _actionRow(
             icon: Icons.download_rounded,
             label: l10n.exportRecordsCsv,
@@ -1600,22 +1447,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 '${counts['schedules']}/${counts['orderRecords']}/${counts['sessions']}',
           ),
           const SizedBox(height: 4),
+          _menuRow(
+            icon: Icons.system_update_rounded,
+            label: l10n.updates,
+            onTap: () => ctx.push('/updates'),
+          ),
+          const SizedBox(height: 4),
           _actionRow(
             icon: Icons.delete_forever_rounded,
             label: l10n.clearAllData,
             destructive: true,
             onTap: _clearAll,
           ),
-        ],
-      ),
-    );
+        ];
   }
 
-  Widget _aboutBody(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _aboutRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
-    return GlassCard(
-      child: Column(
-        children: [
+    return [
           _infoRow(
             icon: Icons.info_rounded,
             label: l10n.aboutApp,
@@ -1641,42 +1490,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             label: l10n.contactLabel,
             value: '01557887719',
           ),
+          const SizedBox(height: 8),
+          GlassButton(
+            label: l10n.callUs,
+            icon: Icons.call_rounded,
+            onPressed: () => launchUrl(Uri.parse('tel:01557887719')),
+          ),
           const SizedBox(height: 4),
-          // v27.20: portfolio website row (same destination
-          // as the help sheet button).
+          // v27.20: portfolio website row.
           _valueRow(
             icon: Icons.language_rounded,
             label: l10n.portfolioWebsite,
             value: 'mohamed5946.github.io/portfolio',
             onTap: _openPortfolioWebsite,
           ),
-          const SizedBox(height: 4),
-          _aboutRow(l10n),
-        ],
-      ),
-    );
-  }
-
-  Widget _developerBody(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
-    return GlassCard(
-      child: _valueRow(
-        icon: Icons.code_rounded,
-        label: l10n.developerMode,
-        value: settings.developerModeUnlocked
-            ? l10n.developerModeOn
-            : l10n.developerModeOff,
-        onTap: _onDeveloperModeTap,
-      ),
-    );
+          // Privacy note lives ONLY in الأمان والخصوصية now.
+        ];
   }
 
   // ── بطاقة إعداد الحساب (أول مرة) ───────────────────────────
 
   Widget _setupCard(AppLocalizations l10n, UserSettings settings) {
-    return GlassCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _section(l10n.profileSetup),
@@ -1708,15 +1543,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             },
           ),
         ],
-      ),
     );
   }
 
   // ── بطاقة الهوية ───────────────────────────────────────────
 
   Widget _identityCard(AppLocalizations l10n, UserSettings settings) {
-    return GlassCard(
-      child: Row(
+    return Row(
         children: [
           _photoCircle(settings, radius: 44),
           const SizedBox(width: 16),
@@ -1762,7 +1595,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ],
-      ),
     );
   }
 
@@ -1849,7 +1681,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  // ── صفوف الإشعارات (مشتركة بين القسم والـ sheet) ────────────
+  // ── صفوف الإشعارات والتذكيرات ───────────────────────────────
+  //
+  // Order: master switch, daily/weekly/shift-end reminders with the
+  // ONE daily time row (a second row used to edit the same fields),
+  // religious reminders, then reminder-delivery health fixes.
+  // App lock moved to الأمان والخصوصية; developer diagnostics
+  // moved to الدعم والتشخيص.
 
   List<Widget> _notificationRows({
     required AppLocalizations l10n,
@@ -1859,10 +1697,41 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }) {
     return [
       _toggleRow(
+        icon: Icons.notifications_rounded,
+        label: l10n.notificationsEnabled,
+        value: settings.notificationsEnabled,
+        onChanged: (v) async {
+          if (v) {
+            try {
+              final ok = await ref
+                  .read(notificationServiceProvider)
+                  .requestPermission();
+              if (!mounted) return;
+              if (!ok) {
+                showTopSnackBar(context, l10n.notificationPermissionNeeded);
+              }
+            } catch (_) {}
+          }
+          await notifier.update((s) => s..notificationsEnabled = v);
+        },
+      ),
+      const SizedBox(height: 4),
+      _toggleRow(
         icon: Icons.notifications_none_rounded,
         label: l10n.endOfDayNotif,
         value: settings.dailyReminderEnabled,
         onChanged: (v) => _setReminder(v, daily: true),
+      ),
+      const SizedBox(height: 4),
+      _timeRow2(
+        label: l10n.dailyReminderTime,
+        time: dailyTime,
+        onTap: () => _pickTime(
+          initial: dailyTime,
+          onPick: (t) => notifier.update((s) => s
+            ..dailyReminderHour = t.hour
+            ..dailyReminderMinute = t.minute),
+        ),
       ),
       const SizedBox(height: 4),
       _toggleRow(
@@ -1889,104 +1758,67 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   .withValues(alpha: 0.6)),
         ),
       ),
-      const SizedBox(height: 4),
-      _timeRow2(
-        label: l10n.notifTime,
-        time: dailyTime,
-        onTap: () => _pickTime(
-          initial: dailyTime,
-          onPick: (t) => notifier.update((s) => s
-            ..dailyReminderHour = t.hour
-            ..dailyReminderMinute = t.minute),
-        ),
-      ),
       const Divider(height: 20),
-      _toggleRow(
-        icon: Icons.notifications_rounded,
-        label: l10n.notificationsEnabled,
-        value: settings.notificationsEnabled,
-        onChanged: (v) async {
-          if (v) {
-            try {
-              final ok = await ref
-                  .read(notificationServiceProvider)
-                  .requestPermission();
-              if (!mounted) return;
-              if (!ok) {
-                showTopSnackBar(context, l10n.notificationPermissionNeeded);
-              }
-            } catch (_) {}
-          }
-          await notifier.update((s) => s..notificationsEnabled = v);
-        },
-      ),
-      const SizedBox(height: 4),
-      // v27.24: fingerprint app lock (Instagram-style). Enabling proves
-      // the OS prompt works first (probe auth) so the setting can never
-      // be ON on a device that cannot actually unlock. When the device
-      // reports no auth capability, the toggle is disabled with an
-      // explanation instead of a fake ON state.
-      // v27.26: the v27.24 handler swallowed the real OS error, so a
-      // device where the prompt never appeared showed only the generic
-      // toast. Now the enrolled-biometrics precheck AND the exact
-      // failure (code + message, never biometric data) land in the
-      // diagnostics log, and the toast names the specific failure.
-      _toggleRow(
-        icon: Icons.fingerprint_rounded,
-        label: l10n.appLock,
-        value: settings.appLockEnabled,
-        enabled: _appLockAvailable != false,
-        onChanged: (v) async {
-          if (!v) {
-            await notifier.update((s) => s..appLockEnabled = false);
-            return;
-          }
-          final service = ref.read(appLockServiceProvider);
-          final log = ref.read(appLogServiceProvider);
-          final enrolled = await service.enrolledBiometrics();
-          final enrolledNames = enrolled.map((b) => b.name).join(', ');
-          log.info(
+      ..._religiousReminderRows(l10n, settings, notifier),
+      // v27: reminder-delivery health (exact alarm + battery
+      // exemption). NOT developer-gated: these rows are user fixes,
+      // shown to everyone only when action is needed.
+      const _ReminderHealthRows(),
+    ];
+  }
+
+  /// Religious reminders settings, wired to
+  /// [ReligiousReminderSettings] and persisted in UserSettings
+  /// fields 57-62 through the normal settings store. Every control
+  /// writes through immediately; pause/resume set/clear the stored
+  /// deadline the scheduler checks.
+  List<Widget> _religiousReminderRows(AppLocalizations l10n,
+      UserSettings settings, SettingsNotifier notifier) {
+    final model = ReligiousReminderSettings(
+      enabled: settings.religiousRemindersEnabled,
+      intervalMinutes: settings.religiousReminderIntervalMinutes,
+      contentType: ReminderContentType.values[
+          settings.religiousReminderContentType
+              .clamp(0, ReminderContentType.values.length - 1)],
+      sound: settings.religiousReminderSound,
+      vibration: settings.religiousReminderVibration,
+      pausedUntil: settings.religiousReminderPausedUntilMillis > 0
+          ? DateTime.fromMillisecondsSinceEpoch(
+              settings.religiousReminderPausedUntilMillis)
+          : null,
+    );
+    final paused = model.isPausedAt(DateTime.now());
+    Future<void> save(ReligiousReminderSettings next) async {
+      await notifier.update((s) => s
+        ..religiousRemindersEnabled = next.enabled
+        ..religiousReminderIntervalMinutes = next.intervalMinutes
+        ..religiousReminderContentType = next.contentType.index
+        ..religiousReminderSound = next.sound
+        ..religiousReminderVibration = next.vibration
+        ..religiousReminderPausedUntilMillis =
+            next.pausedUntil?.millisecondsSinceEpoch ?? 0);
+      ref.read(appLogServiceProvider).info(
             AppLogCategory.settings,
-            'App lock enable: enrolled biometrics before attempt: '
-            '${enrolledNames.isEmpty ? '(none)' : enrolledNames}',
+            'Religious reminders -> enabled=${next.enabled} '
+            'interval=${next.intervalMinutes}m '
+            'type=${next.contentType.name} sound=${next.sound} '
+            'vibration=${next.vibration} '
+            'pausedUntil=${next.pausedUntil?.toIso8601String() ?? 'none'}',
           );
-          if (!await service.canUseLock()) {
-            log.warn(
-              AppLogCategory.settings,
-              'App lock enable refused: OS reports no auth capability',
-            );
-            if (mounted) {
-              showTopSnackBar(context, l10n.appLockUnavailable);
-            }
-            return;
-          }
-          final result = await service.authenticateDetailed(
-              localizedReason: l10n.appLockAuthReason);
-          if (!mounted) return;
-          if (result.ok) {
-            await notifier.update((s) => s..appLockEnabled = true);
-            log.info(
-              AppLogCategory.settings,
-              'App lock enabled after OS auth',
-            );
-          } else {
-            log.error(
-              AppLogCategory.settings,
-              'App lock enable failed: ${result.failure}'
-              ' — ${result.detail ?? 'no exception (prompt cancelled or '
-                  'failed without an error)'}; enrolled before attempt: '
-              '${enrolledNames.isEmpty ? '(none)' : enrolledNames}',
-            );
-            showTopSnackBar(context, _appLockFailureMessage(l10n, result));
-          }
-        },
+    }
+
+    return [
+      _toggleRow(
+        key: const ValueKey('religiousEnabledToggle'),
+        icon: Icons.auto_awesome_rounded,
+        label: l10n.religiousReminders,
+        value: model.enabled,
+        onChanged: (v) => save(model.copyWith(enabled: v)),
       ),
       Padding(
         padding: const EdgeInsets.only(left: 38, right: 4, bottom: 4),
         child: Text(
-          _appLockAvailable == false
-              ? l10n.appLockUnavailable
-              : l10n.appLockDesc,
+          l10n.religiousRemindersDesc,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context)
                   .colorScheme
@@ -1994,75 +1826,85 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   .withValues(alpha: 0.6)),
         ),
       ),
-      const SizedBox(height: 4),
-      _timeRow2(
-        label: l10n.dailyReminderTime,
-        time: dailyTime,
-        onTap: () => _pickTime(
-          initial: dailyTime,
-          onPick: (t) => notifier.update((s) => s
-            ..dailyReminderHour = t.hour
-            ..dailyReminderMinute = t.minute),
-        ),
-      ),
-      // v27.4: the diagnostics tools (both notification tests, the
-      // notification status card, the diagnostics log) are DEVELOPER
-      // ONLY — hidden entirely until Developer Mode is unlocked with
-      // the password (see the نسخة المطور entry at the end of this
-      // screen). Mohamed's other users never see them.
-      if (settings.developerModeUnlocked) ...[
+      if (model.enabled) ...[
+        _subhead(l10n.religiousReminderInterval),
+        for (final minutes in [30, 60, 120])
+          _radioRow(
+            key: ValueKey('religiousInterval-$minutes'),
+            icon: Icons.timer_rounded,
+            label: switch (minutes) {
+              30 => l10n.religiousReminderEvery30,
+              120 => l10n.religiousReminderEvery120,
+              _ => l10n.religiousReminderEvery60,
+            },
+            selected: model.intervalMinutes == minutes,
+            onTap: () => save(model.copyWith(intervalMinutes: minutes)),
+          ),
+        _subhead(l10n.religiousReminderContent),
+        for (final type in ReminderContentType.values)
+          _radioRow(
+            key: ValueKey('religiousContent-${type.name}'),
+            icon: Icons.menu_book_rounded,
+            label: switch (type) {
+              ReminderContentType.salawat => l10n.religiousContentSalawat,
+              ReminderContentType.istighfar =>
+                l10n.religiousContentIstighfar,
+              ReminderContentType.dhikr => l10n.religiousContentDhikr,
+              ReminderContentType.hadith => l10n.religiousContentHadith,
+              ReminderContentType.all => l10n.religiousContentAll,
+            },
+            selected: model.contentType == type,
+            onTap: () => save(model.copyWith(contentType: type)),
+          ),
         const SizedBox(height: 4),
-        _actionRow(
-          icon: Icons.notifications_active_rounded,
-          label: l10n.testNotificationNow,
-          onTap: () => ref.read(notificationServiceProvider).showTest(
-                title: l10n.testNotificationTitle,
-                body: l10n.testNotificationBody,
-              ),
+        _toggleRow(
+          key: const ValueKey('religiousSoundToggle'),
+          icon: Icons.volume_up_rounded,
+          label: l10n.religiousReminderSound,
+          value: model.sound,
+          onChanged: (v) => save(model.copyWith(sound: v)),
         ),
-        _actionRow(
-          icon: Icons.timer_rounded,
-          label: l10n.testNotificationScheduled,
-          onTap: () async {
-            // v27.1: a scheduling failure must be VISIBLE — before, a
-            // throw (e.g. an exact-alarm PlatformException) vanished
-            // silently and the user just waited for a notification that
-            // was never scheduled.
-            // v27.2: the failure now shows the TECHNICAL REASON in a
-            // dialog (same pattern as the v25 share-failure dialog), not
-            // just a generic snackbar — and the attempt is in the
-            // diagnostics log either way.
-            try {
-              await ref.read(notificationServiceProvider).showScheduledTest(
-                    title: l10n.testNotificationTitle,
-                    body: l10n.testScheduledBody,
-                  );
-            } catch (e) {
-              if (!mounted) return;
-              await _showScheduledTestFailed(e);
-              return;
-            }
-            if (!mounted) return;
-            showTopSnackBar(
-              context,
-              l10n.testScheduledInstructions,
-              duration: const Duration(seconds: 6),
-            );
-          },
+        _toggleRow(
+          key: const ValueKey('religiousVibrationToggle'),
+          icon: Icons.vibration_rounded,
+          label: l10n.religiousReminderVibration,
+          value: model.vibration,
+          onChanged: (v) => save(model.copyWith(vibration: v)),
         ),
         const SizedBox(height: 4),
-        const _NotificationStatusCard(),
-        const SizedBox(height: 4),
-        _actionRow(
-          icon: Icons.receipt_long_rounded,
-          label: l10n.diagnosticsLog,
-          onTap: () => context.push('/diagnostics-log'),
-        ),
+        if (paused) ...[
+          _infoRow(
+            icon: Icons.pause_circle_rounded,
+            label: l10n.religiousReminderPaused,
+            value: TimeOfDay.fromDateTime(model.pausedUntil!)
+                .format(context),
+          ),
+          _actionRow(
+            icon: Icons.play_circle_rounded,
+            label: l10n.religiousReminderResume,
+            onTap: () => save(model.copyWith(clearPausedUntil: true)),
+          ),
+        ] else ...[
+          _subhead(l10n.religiousReminderPause),
+          _actionRow(
+            icon: Icons.pause_circle_rounded,
+            label: l10n.religiousReminderPause1h,
+            onTap: () => save(model.copyWith(
+                pausedUntil:
+                    DateTime.now().add(const Duration(hours: 1)))),
+          ),
+          _actionRow(
+            icon: Icons.bedtime_rounded,
+            label: l10n.religiousReminderPauseToday,
+            onTap: () {
+              final now = DateTime.now();
+              save(model.copyWith(
+                  pausedUntil:
+                      DateTime(now.year, now.month, now.day, 23, 59, 59)));
+            },
+          ),
+        ],
       ],
-      // v27: reminder-delivery health (exact alarm + battery exemption).
-      // NOT developer-gated: these rows are user fixes, shown to
-      // everyone only when action is needed.
-      const _ReminderHealthRows(),
     ];
   }
 
@@ -2212,8 +2054,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // ── شبكة الـ 10 ثيمات ──────────────────────────────────────
 
   Widget _presetsGrid(UserSettings settings, SettingsNotifier notifier) {
-    return GlassCard(
-      child: GridView.builder(
+    return GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -2282,7 +2123,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           );
         },
-      ),
     );
   }
 
@@ -2297,17 +2137,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _sheetTitle(String title) {
-    final text = Theme.of(context).textTheme;
-    return Text(
-      title,
-      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-      textAlign: TextAlign.center,
-    );
-  }
-
   /// Mockup radio row: icon + label on the right, radio dot on the left.
   Widget _radioRow({
+    Key? key,
     required IconData icon,
     required String label,
     required bool selected,
@@ -2315,6 +2147,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }) {
     final text = Theme.of(context).textTheme;
     return Pressable(
+      key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(GlassTokens.radiusS),
       child: Padding(
@@ -2367,6 +2200,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Mockup toggle row: icon + label on the right, switch on the left.
   Widget _toggleRow({
+    Key? key,
     required IconData icon,
     required String label,
     required bool value,
@@ -2375,6 +2209,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }) {
     final text = Theme.of(context).textTheme;
     return Padding(
+      key: key,
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Row(
         children: [
@@ -2389,7 +2224,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
             ),
           ),
-          Switch(value: value, onChanged: enabled ? onChanged : null),
+          Switch.adaptive(
+              value: value, onChanged: enabled ? onChanged : null),
         ],
       ),
     );
@@ -2666,39 +2502,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Bottom-sheet shell: dark surface is near-black #1C1C1E-based (never
-/// navy), light surface is white glass — matching the mockup identity.
-class _SheetShell extends StatelessWidget {
-  final Widget child;
-
-  const _SheetShell({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    // v27.41: glass sheet body (was opaque darkSurface / white .92).
-    return Padding(
-      padding: const EdgeInsets.only(top: 48),
-      child: Glass(
-        blur: true,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(GlassTokens.radiusL)),
-        child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 12,
-            bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(child: child),
-        ),
-        ),
       ),
     );
   }
@@ -3086,33 +2889,6 @@ class _NotificationStatusCardState
               child: Text(l10n.enableAction),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// v27.26: one profile detail screen. The hub passes only a title and
-/// a body builder; the builder runs inside this page with live settings,
-/// so every control behaves exactly as it did in the old long scroll.
-/// Back (AppBar) pops to the hub.
-typedef _SectionBodyBuilder = Widget Function(
-    BuildContext context, WidgetRef ref);
-
-class _ProfileDetailPage extends ConsumerWidget {
-  const _ProfileDetailPage({required this.title, required this.bodyBuilder});
-
-  final String title;
-  final _SectionBodyBuilder bodyBuilder;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GlassScaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SingleChildScrollView(
-        // v27.42: pushed over the shell — clear the nav pill.
-        padding: EdgeInsets.fromLTRB(16, 16, 16,
-            16 + GlassTokens.navClearanceOf(context)),
-        child: bodyBuilder(context, ref),
       ),
     );
   }

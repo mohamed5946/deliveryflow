@@ -57,6 +57,32 @@ class ReligiousReminderSettings {
   final DateTime? lastShownAt;
 
   bool get isOn => enabled && intervalMinutes > 0;
+
+  bool isPausedAt(DateTime now) =>
+      pausedUntil != null && now.isBefore(pausedUntil!);
+
+  ReligiousReminderSettings copyWith({
+    bool? enabled,
+    int? intervalMinutes,
+    ReminderContentType? contentType,
+    bool? sound,
+    bool? vibration,
+    DateTime? pausedUntil,
+    bool clearPausedUntil = false,
+    String? lastShownId,
+    DateTime? lastShownAt,
+  }) {
+    return ReligiousReminderSettings(
+      enabled: enabled ?? this.enabled,
+      intervalMinutes: intervalMinutes ?? this.intervalMinutes,
+      contentType: contentType ?? this.contentType,
+      sound: sound ?? this.sound,
+      vibration: vibration ?? this.vibration,
+      pausedUntil: clearPausedUntil ? null : (pausedUntil ?? this.pausedUntil),
+      lastShownId: lastShownId ?? this.lastShownId,
+      lastShownAt: lastShownAt ?? this.lastShownAt,
+    );
+  }
 }
 
 class ReligiousReminderScheduler {
