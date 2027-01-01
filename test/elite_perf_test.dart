@@ -262,7 +262,8 @@ void main() {
     });
 
     test('elite CI cannot publish: read-only, no secrets, no release', () {
-      expect(eliteCi, contains('branches: [elite-trial, elite-perf, elite-assets]'));
+      expect(eliteCi,
+          contains('branches: [elite-trial, elite-perf, elite-assets]'));
       expect(eliteCi, contains('contents: read'));
       expect(eliteCi, isNot(contains('contents: write')));
       expect(eliteCi, isNot(contains('secrets.')),
