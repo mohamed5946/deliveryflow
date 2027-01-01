@@ -775,7 +775,6 @@ class _CountdownRingPainter extends CustomPainter {
       old.fraction != fraction || old.color != color;
 }
 
-
 class _TrialBanner extends StatelessWidget {
   const _TrialBanner();
 
