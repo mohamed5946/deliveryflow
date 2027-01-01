@@ -33,6 +33,7 @@ class CloudAccount {
     this.payoutMethod = CloudPayoutMethod.none,
     this.payoutNumber = '',
     this.payoutName = '',
+    this.officeId = '',
   });
 
   final String uid;
@@ -85,6 +86,49 @@ class CloudAccount {
   final String payoutNumber;
   final String payoutName;
 
+  /// Tenancy groundwork (elite-rules): the office this account
+  /// belongs to, assigned ONLY by a manager or the Firebase console
+  /// — never self-assigned (firestore.rules enforce that). Empty =
+  /// unassigned, which is every existing account in the current
+  /// single-office trial; rules treat empty as compatible with any
+  /// office until all profiles are assigned and the strict gate is
+  /// flipped (docs/firebase-rules-elite.md). Carried in toJson so a
+  /// profile full-set write never wipes a manager's assignment.
+  final String officeId;
+
+  /// Copy preserving every field not explicitly overridden — use
+  /// this instead of rebuilding a CloudAccount by hand, so a new
+  /// profile field can never be silently wiped by an edit flow.
+  CloudAccount copyWith({
+    String? username,
+    CloudRole? role,
+    String? phone,
+    bool? mustChangePassword,
+    bool? blocked,
+    int? blockedAt,
+    String? blockedBy,
+    CloudPayoutMethod? payoutMethod,
+    String? payoutNumber,
+    String? payoutName,
+    String? officeId,
+  }) {
+    return CloudAccount(
+      uid: uid,
+      email: email,
+      username: username ?? this.username,
+      role: role ?? this.role,
+      phone: phone ?? this.phone,
+      mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+      blocked: blocked ?? this.blocked,
+      blockedAt: blockedAt ?? this.blockedAt,
+      blockedBy: blockedBy ?? this.blockedBy,
+      payoutMethod: payoutMethod ?? this.payoutMethod,
+      payoutNumber: payoutNumber ?? this.payoutNumber,
+      payoutName: payoutName ?? this.payoutName,
+      officeId: officeId ?? this.officeId,
+    );
+  }
+
   bool get isManager => role == CloudRole.manager;
 
   /// Name shown in the team list: username, falling back to email.
@@ -102,6 +146,7 @@ class CloudAccount {
         'payoutMethod': payoutMethod.name,
         'payoutNumber': payoutNumber,
         'payoutName': payoutName,
+        'officeId': officeId,
       };
 
   factory CloudAccount.fromJson(String uid, Map<String, dynamic> json) {
@@ -119,6 +164,7 @@ class CloudAccount {
           cloudPayoutMethodFromString(json['payoutMethod'] as String?),
       payoutNumber: (json['payoutNumber'] as String?) ?? '',
       payoutName: (json['payoutName'] as String?) ?? '',
+      officeId: (json['officeId'] as String?) ?? '',
     );
   }
 }
@@ -626,4 +672,30 @@ class CloudWeekRollup {
       updatedAtMillis: (json['updatedAtMillis'] as num?)?.toInt() ?? 0,
     );
   }
+}
+
+/// How long a written live location stays valid (elite-rules).
+/// Tracking rewrites the position while the driver works, so a
+/// 2-hour horizon only matters when writes stop (app killed,
+/// signed out without the clear landing, phone off): after
+/// lastLocationExpiresAtMillis a reader must treat the position as
+/// absent, never as current.
+const int liveLocationExpiryMillis = 2 * 60 * 60 * 1000;
+
+/// True when a profile's live-location fields describe a current
+/// position at [nowMillis]. Legacy docs without an expiry field
+/// fall back to the same horizon measured from
+/// lastLocationAtMillis, so old writes also go stale instead of
+/// looking live forever.
+bool isLiveLocationFresh({
+  required int? lastLocationAtMillis,
+  required int? lastLocationExpiresAtMillis,
+  required int nowMillis,
+}) {
+  if (lastLocationAtMillis == null || lastLocationAtMillis <= 0) {
+    return false;
+  }
+  final expiresAt = lastLocationExpiresAtMillis ??
+      lastLocationAtMillis + liveLocationExpiryMillis;
+  return nowMillis < expiresAt;
 }

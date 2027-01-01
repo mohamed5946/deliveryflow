@@ -210,16 +210,7 @@ class FirebaseCloudBackend implements CloudBackend {
         await _firestore.collection('usernames').doc(oldKey).delete();
       }
     }
-    final updated = CloudAccount(
-      uid: me.uid,
-      email: me.email,
-      username: newUsername.trim(),
-      role: me.role,
-      phone: me.phone,
-      blocked: me.blocked,
-      blockedAt: me.blockedAt,
-      blockedBy: me.blockedBy,
-    );
+    final updated = me.copyWith(username: newUsername.trim());
     await _profileRef(me.uid).set(updated.toJson());
     await _firestore
         .collection('emailUsernames')
@@ -263,13 +254,7 @@ class FirebaseCloudBackend implements CloudBackend {
       // read, so a missing doc is already unflagged.
     }
     if (me.mustChangePassword) {
-      _account = CloudAccount(
-        uid: me.uid,
-        email: me.email,
-        username: me.username,
-        role: me.role,
-        phone: me.phone,
-      );
+      _account = me.copyWith(mustChangePassword: false);
     }
   }
 
@@ -567,6 +552,23 @@ class FirebaseCloudBackend implements CloudBackend {
 
   @override
   Future<void> signOut() async {
+    // Privacy: clear the live-location fields before the session
+    // ends, so a signed-out driver's last position does not linger
+    // on the profile for managers to read. Best-effort — a blocked
+    // or offline account must still be able to sign out, and the
+    // expiry field (updateLiveLocation) bounds staleness if this
+    // clear never lands.
+    final me = _account;
+    if (me != null && _auth.currentUser != null) {
+      try {
+        await _profileRef(me.uid).set({
+          'lastLat': FieldValue.delete(),
+          'lastLng': FieldValue.delete(),
+          'lastLocationAtMillis': FieldValue.delete(),
+          'lastLocationExpiresAtMillis': FieldValue.delete(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
     await _auth.signOut();
     // Best effort: also clear the Google session so the next
     // "Sign in with Google" tap re-prompts instead of silently
@@ -697,16 +699,7 @@ class FirebaseCloudBackend implements CloudBackend {
       'payoutNumber': storedNumber,
       'payoutName': storedName,
     }, SetOptions(merge: true));
-    _account = CloudAccount(
-      uid: me.uid,
-      email: me.email,
-      username: me.username,
-      role: me.role,
-      phone: me.phone,
-      mustChangePassword: me.mustChangePassword,
-      blocked: me.blocked,
-      blockedAt: me.blockedAt,
-      blockedBy: me.blockedBy,
+    _account = me.copyWith(
       payoutMethod: method,
       payoutNumber: storedNumber,
       payoutName: storedName,
@@ -726,10 +719,18 @@ class FirebaseCloudBackend implements CloudBackend {
     final me = _account;
     if (me == null) throw const CloudDenied('not signed in');
     _requireUsableAccount();
+    final nowMillis = DateTime.now().millisecondsSinceEpoch;
     await _profileRef(me.uid).set({
       'lastLat': lat,
       'lastLng': lng,
-      'lastLocationAtMillis': DateTime.now().millisecondsSinceEpoch,
+      'lastLocationAtMillis': nowMillis,
+      // Reader-staleness bound: a manager map must treat the
+      // position as gone after this instant (tracking rewrites it
+      // while the driver works). This is NOT a TTL field — never
+      // enable a TTL policy on users/{uid}, it would delete the
+      // whole profile doc.
+      'lastLocationExpiresAtMillis':
+          nowMillis + liveLocationExpiryMillis,
     }, SetOptions(merge: true));
   }
 
