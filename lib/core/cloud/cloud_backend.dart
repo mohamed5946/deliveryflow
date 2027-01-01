@@ -173,7 +173,8 @@ abstract class CloudBackend {
 
   /// v27.39 live location — the SIGNED-IN user writes his OWN current
   /// position to his profile doc (users/{uid}), as a merge-set of
-  /// {lastLat, lastLng, lastLocationAtMillis} — the fields the
+  /// {lastLat, lastLng, lastLocationAtMillis,
+  /// lastLocationExpiresAtMillis} — the fields the
   /// manager's map reads. No target parameter by design (like
   /// [updatePayoutPrefs]): a caller can never write another user's
   /// location. The merge never touches `role` (the rules' owner

@@ -562,15 +562,16 @@ Future<void> handleSharedGeoUri(
   final l10n = AppLocalizations.of(context);
   final appLog = ref.read(appLogServiceProvider);
 
-  // v27.7: log the raw payload exactly as received (trimmed, capped)
-  // so any future share variant is diagnosable from the in-app log.
+  // elite-rules privacy: the diagnostics log is shareable for
+  // support, so it records only the payload's shape (length, and
+  // whether it carried a link/coords — see the extraction lines
+  // below), never the raw customer address/label text. The failure
+  // dialog still SHOWS the user their own received text in-app.
   final rawReceived = raw.trim();
   appLog.info(
     AppLogCategory.share,
     'Share received',
-    detail: rawReceived.length > 500
-        ? '${rawReceived.substring(0, 500)}…'
-        : rawReceived,
+    detail: 'length: ${rawReceived.length}',
   );
 
   /// v24: failure dialog that SHOWS the exact received address/label
@@ -658,7 +659,7 @@ Future<void> handleSharedGeoUri(
       AppLogCategory.share,
       'Share parse threw',
       error: e,
-      detail: 'received: ${raw.trim()}',
+      detail: 'received length: ${raw.trim().length}',
     );
     await failWithReceived(raw.trim(), 'parse: $e');
     return;
@@ -667,7 +668,7 @@ Future<void> handleSharedGeoUri(
     appLog.warn(
       AppLogCategory.share,
       'Share parse found no coords/address',
-      detail: 'received: ${raw.trim()}',
+      detail: 'received length: ${raw.trim().length}',
     );
     await failWithReceived(raw.trim(), 'parse: no coords/address found');
     return;
@@ -679,13 +680,13 @@ Future<void> handleSharedGeoUri(
     appLog.info(
       AppLogCategory.share,
       'Share coords extracted directly (no geocode)',
-      detail: 'coords: ${target.lat},${target.lng} label: ${target.label}',
+      detail: 'coords present, label length: ${target.label.length}',
     );
   } else {
     appLog.info(
       AppLogCategory.share,
       'Share has no coords; geocoding as last resort only',
-      detail: 'label: ${target.label}',
+      detail: 'label length: ${target.label.length}',
     );
   }
 
@@ -738,7 +739,7 @@ Future<void> handleSharedGeoUri(
         AppLogCategory.share,
         'Geocoding threw',
         error: e,
-        detail: 'label: ${target.label}',
+        detail: 'label length: ${target.label.length}',
       );
       geocoded = null;
     }
@@ -752,7 +753,7 @@ Future<void> handleSharedGeoUri(
       appLog.warn(
         AppLogCategory.share,
         'Geocode: address not found',
-        detail: 'label: ${target.label}',
+        detail: 'label length: ${target.label.length}',
       );
       // v27.18: show the ORIGINAL received text, not just the
       // parsed label, so nothing is lost when geocoding fails.

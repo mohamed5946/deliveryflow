@@ -176,20 +176,7 @@ class CloudAuthService {
     // forced-change flag) is carried over from the existing doc, so
     // a promotion or demotion never silently wipes a driver's data.
     await _backend.saveProfile(
-      CloudAccount(
-        uid: existing.uid,
-        email: existing.email,
-        username: existing.username,
-        role: role,
-        phone: existing.phone,
-        mustChangePassword: existing.mustChangePassword,
-        blocked: existing.blocked,
-        blockedAt: existing.blockedAt,
-        blockedBy: existing.blockedBy,
-        payoutMethod: existing.payoutMethod,
-        payoutNumber: existing.payoutNumber,
-        payoutName: existing.payoutName,
-      ),
+      existing.copyWith(role: role),
     );
   }
 

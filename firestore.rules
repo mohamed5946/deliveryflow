@@ -1,77 +1,70 @@
-// v27.33 — Firestore security rules for DeliveryFlow's multi-account
-// system. PASTE THIS FILE'S CONTENTS into the Firebase console
-// (Firestore Database → Rules) and publish. It is complete — not a
-// stub — and it is the real enforcement boundary. The client checks
-// mirror these rules only to fail fast; these rules decide.
+// DeliveryFlow Firestore security rules — elite-rules branch revision.
+// NOT DEPLOYED by this branch. Deploying is a separate, explicit step
+// (see docs/firebase-rules-elite.md for the compatibility gates that
+// must be checked first). Paste/deploy only with Mohamed's approval.
 //
-// MANAGER LOGIN FLOW (no shared password, no driver password reuse):
-// The manager signs in with his OWN account (Email/Password or
-// Google) exactly like a driver. The app reads his user doc's `role`
-// field; if it is `manager`, the Management dashboard appears.
+// WHAT CHANGED vs the v27.33–v27.35 published rules:
+//  1. P0 DELETE BUG FIXED (weekRollups): the old rule said
+//       allow read, write: if owner/manager;
+//       allow delete: if false;
+//     In Firestore, `write` = create+update+DELETE and rules are
+//     OR-ed, so the first line silently allowed deleting the
+//     permanent salary record; `allow delete: if false` never
+//     subtracted anything. Every collection below now lists
+//     read/create/update/delete explicitly — `write` is never used.
+//  2. Salary docs (summaries, weekRollups) are shape- and
+//     arithmetic-validated: a total that does not equal its own
+//     components is rejected, counts/amounts must be sane, the doc
+//     id must match the embedded date/week key, and a driver cannot
+//     forge the manager-edit stamp. NOTE the honest limit: with no
+//     server (Cloud Functions) the driver app itself computes and
+//     uploads its own summary, so a modified client can still
+//     upload inflated-but-consistent components. Rules alone cannot
+//     prevent that without breaking the current single-office
+//     trial. The real fix is server-side recomputation (documented
+//     gate in docs/firebase-rules-elite.md). Until then, the
+//     `locked` gate below lets a manager freeze a doc after payroll
+//     approval: once `locked == true`, the owner can no longer
+//     update or delete it (managers still can, e.g. to unlock).
+//     No existing doc is locked, so the trial is unaffected.
+//  3. officeId tenancy groundwork: profiles may carry `officeId`
+//     (assigned by a manager or the console, never by the owner).
+//     Manager access to another user's subcollections and profile
+//     updates requires same-office WHEN both sides have an officeId;
+//     an empty officeId on either side keeps the current
+//     single-office trial working. Profile LIST stays manager-wide
+//     for now because Firestore rules are not filters — tightening
+//     it requires the app to query `where officeId == mine` after
+//     every profile is assigned (documented gate, do not flip
+//     early or the manager dashboard list breaks).
+//  4. Profile self-edit hardening: the owner can no longer change
+//     their own email, blocked/blockedAt/blockedBy, officeId, or
+//     forge a manager-edit stamp, and cannot create a profile that
+//     is pre-blocked / pre-flagged / pre-assigned to an office.
+//     mustChangePassword may only move true -> false (the app's
+//     forced-change flow); rules cannot verify the Auth password
+//     actually changed — that needs custom claims/functions.
+//  5. Live location fields are range/expiry validated
+//     (lastLat/lastLng/lastLocationAtMillis/
+//     lastLocationExpiresAtMillis). Expiry is a reader-staleness
+//     signal only: NEVER put a TTL policy on users/{uid}, it would
+//     delete the whole profile.
+//  6. Login lookup docs are shape-locked to exactly {email, uid} /
+//     {username, uid} so no extra PII can be stuffed into a
+//     world-readable doc. The email exposure itself cannot be
+//     removed while pre-auth username/phone login resolves
+//     identifier -> email client-side; the migration path (callable
+//     resolver + App Check / rate limit, or synthetic emails) is
+//     documented in docs/firebase-rules-elite.md.
 //
-// FIRST-MANAGER BOOTSTRAP (do this once, by hand, in the console):
-//  1. The future manager creates his account in the app and signs
-//     in once (he appears as a driver — no dashboard yet).
-//  2. Project owner opens Firestore Database → Data → users → that
-//     user's doc, and sets its `role` field to `manager`.
-//  3. The manager signs out and signs back in: the dashboard is
-//     now visible (Profile → Management).
-//  4. From then on, an existing manager promotes/demotes other users
-//     from inside the dashboard. Console edits bypass these rules,
-//     so the console step is how the FIRST manager is made.
-//
-// WHAT MANAGERS MAY DO:
-//  * Read AND write any user's data docs: profile fields, raw order
-//    docs (users/{uid}/orders/*) and day summary docs
-//    (users/{uid}/summaries/*). Manager edits land in the driver's
-//    own data and sync down to the driver's device on next login.
-//  * Read AND write any user's weekly rollups
-//    (users/{uid}/weekRollups/*) — the permanent salary record
-//    (v27.35 retention); nobody deletes rollups from a client.
-//  * Change ANOTHER user's role (promote/demote) from the dashboard.
-//  * Block / unblock ANOTHER driver (v27.35 blacklist): setting or
-//    clearing blocked/blockedAt/blockedBy on a driver doc. Blocking
-//    deletes nothing and removes no lookup.
-// WHAT NOBODY MAY DO:
-//  * Change their OWN role — not a driver, not even a manager
-//    (prevents lockout: a manager cannot demote himself — and cannot
-//    escalate himself either, since creation is driver-only).
-//  * Delete a user doc from a client (user docs are never deletable).
-//  * Touch credentials: passwords live ONLY in Firebase Auth. They
-//    are never stored in Firestore, never readable through any rule
-//    here, and never editable by a manager. A manager edits DATA,
-//    never credentials; password changes stay on the account's own
-//    reset flow.
-//
-// v27.35 RETENTION (details-only, totals forever): detail docs —
-// orders, summaries, adjustments — carry an `expireAt` Timestamp
-// (date + 21 days, week-start + 21 days for adjustments) and are
-// deleted by Firestore TTL policies the project owner enables in the
-// console (collection groups orders / summaries / adjustments,
-// field `expireAt`; TTL deletion can lag up to ~24h). The permanent
-// per-week salary record lives in weekRollups/{weekKey}: owner +
-// managers read/write, NOBODY deletes, and NO TTL policy is ever
-// enabled on it. Identity docs (users/{uid}, usernames, phones,
-// emailUsernames) are NEVER retention targets and are never expired.
-//
-// v27.35 BLACKLIST (reversible block, NOT a deletion): a manager
-// blocks a driver by setting blocked=true (+ blockedAt, blockedBy)
-// on his profile — no data is deleted and no lookup is removed, so
-// unblocking restores him fully. A blocked user may read ONLY his
-// own profile doc (so the app can show the blocked message) and
-// nothing else: his own subcollection reads/writes are denied while
-// blocked, and he cannot edit his own profile (so he cannot unblock
-// himself). Managers set/clear blocked through the normal manager
-// update branch (uid must differ from the caller); the dashboard
-// hides blocked users client-side. Blocked users are still listed
-// by listUsers for managers (the Blacklist section reads them).
-// The sign-in/restore gates in the app are primary; these rules are
-// the server-side backstop for a session that was live when the
-// block landed.
-//
-// Layout note: this app's "day data" lives in two subcollections —
-// orders (raw day record) and summaries (one doc per day). There is
-// no separate /days collection; both are covered below.
+// MANAGER LOGIN / BOOTSTRAP / BLACKLIST / RETENTION: unchanged from
+// the published rules. Manager signs in with his own account; the
+// FIRST manager is made by setting role='manager' in the console;
+// nobody changes their own role; user docs are never deletable;
+// passwords live only in Firebase Auth. Detail docs (orders,
+// summaries, adjustments) carry expireAt for console TTL policies;
+// weekRollups never expire and are never client-deletable. A blocked
+// user reads only his own profile and writes nothing.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -81,161 +74,352 @@ service cloud.firestore {
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
     }
-    function isManager() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    function callerPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
-    // v27.35 blacklist: true when the user doc either does not exist
-    // (a profile-less Auth user keeps the pre-block behaviour — the
-    // app gates sign-in, and such a user has no team data anyway)
-    // or is not flagged blocked. Blocked users read/write NOTHING
-    // except their own profile doc.
+    function isManager() {
+      return signedIn()
+        && exists(callerPath())
+        && get(callerPath()).data.get('role', '') == 'manager'
+        && get(callerPath()).data.get('blocked', false) == false;
+    }
+    // Tenancy groundwork (see header note 3): same office, or either
+    // side unassigned (single-office trial compatibility).
+    function sameOffice(uid) {
+      return get(callerPath()).data.get('officeId', '') == ''
+        || !exists(/databases/$(database)/documents/users/$(uid))
+        || get(/databases/$(database)/documents/users/$(uid))
+             .data.get('officeId', '') == ''
+        || get(callerPath()).data.get('officeId', '')
+             == get(/databases/$(database)/documents/users/$(uid))
+                  .data.get('officeId', '');
+    }
+    function isManagerFor(uid) {
+      return isManager() && sameOffice(uid);
+    }
     function notBlocked(uid) {
       return !exists(/databases/$(database)/documents/users/$(uid))
-        || get(/databases/$(database)/documents/users/$(uid)).data.get('blocked', false) == false;
+        || get(/databases/$(database)/documents/users/$(uid))
+             .data.get('blocked', false) == false;
+    }
+
+    // ---- validation helpers -------------------------------------
+    function nonNeg(v) {
+      return v is number && v >= 0 && v <= 100000000;
+    }
+    function approx(a, b) {
+      return math.abs(a - b) <= 0.011;
+    }
+    // A driver may not forge the manager-edit stamp: on create it
+    // must be empty; on update it must stay whatever it was (or be
+    // dropped by a legacy full-set write).
+    function stampNotForgedOnCreate(d) {
+      return d.get('editedByManagerUid', '') == '';
+    }
+    function stampNotForgedOnUpdate(d) {
+      return d.get('editedByManagerUid', '') == ''
+        || d.get('editedByManagerUid', '')
+             == resource.data.get('editedByManagerUid', '');
+    }
+    function notLocked() {
+      return resource.data.get('locked', false) == false;
+    }
+    function validSummary(d, docId) {
+      return d.get('dateKey', '') == docId
+        && d.get('ordersCount', -1) is int
+        && d.get('ordersCount', -1) >= 0
+        && d.get('ordersCount', -1) <= 10000
+        && nonNeg(d.get('totalKm', -1))
+        && d.get('totalKm', -1) <= 100000
+        && nonNeg(d.get('salaryTotal', -1))
+        && nonNeg(d.get('orderPrice', 0))
+        && nonNeg(d.get('dailyFixedPay', 0))
+        && nonNeg(d.get('distanceBonus', 0))
+        && nonNeg(d.get('manualBonus', 0))
+        && nonNeg(d.get('flatBonus', 0))
+        && nonNeg(d.get('orderEarnings', 0))
+        && d.get('updatedAtMillis', 0) is number
+        && d.get('updatedAtMillis', 0) >= 0
+        && (!('expireAt' in d) || d.expireAt is timestamp)
+        && (!('locked' in d) || d.locked is bool)
+        // Total must equal its components under EITHER pricing mode
+        // (fixed price, or per-order earnings) — see computeDaySalary.
+        && (approx(d.get('salaryTotal', -1),
+              d.get('ordersCount', 0) * d.get('orderPrice', 0)
+              + (d.get('ordersCount', 0) >= 1
+                   ? d.get('dailyFixedPay', 0) : 0)
+              + d.get('distanceBonus', 0)
+              + d.get('manualBonus', 0)
+              + d.get('flatBonus', 0))
+            || approx(d.get('salaryTotal', -1),
+              d.get('orderEarnings', 0)
+              + d.get('distanceBonus', 0)
+              + d.get('manualBonus', 0)
+              + d.get('flatBonus', 0)));
+    }
+    function validRollup(d, docId) {
+      return d.get('weekKey', '') == docId
+        && d.get('ordersCount', -1) is int
+        && d.get('ordersCount', -1) >= 0
+        && d.get('ordersCount', -1) <= 70000
+        && nonNeg(d.get('totalKm', -1))
+        && nonNeg(d.get('ordersAmount', -1))
+        && nonNeg(d.get('fixedPayAmount', -1))
+        && nonNeg(d.get('distanceBonus', -1))
+        && nonNeg(d.get('manualBonus', -1))
+        && nonNeg(d.get('flatBonus', -1))
+        && nonNeg(d.get('salaryBase', -1))
+        && d.get('adjustmentsTotal', 0) is number
+        && d.get('adjustmentsTotal', 0) >= -100000000
+        && d.get('adjustmentsTotal', 0) <= 100000000
+        && d.get('salaryTotal', -1) is number
+        && d.get('adjustmentCount', -1) is int
+        && d.get('adjustmentCount', -1) >= 0
+        && d.get('updatedAtMillis', 0) is number
+        && d.get('updatedAtMillis', 0) >= 0
+        // The permanent record never carries a TTL expiry.
+        && !('expireAt' in d)
+        && (!('locked' in d) || d.locked is bool)
+        // salaryBase is NOT equated to the component sum: in
+        // per-order pricing mode ordersAmount does not carry the
+        // time-based earnings (see buildWeekRollup), so that
+        // equality would reject legitimate rollups.
+        && approx(d.get('salaryTotal', -1),
+             d.get('salaryBase', 0) + d.get('adjustmentsTotal', 0));
+    }
+    function validOrderRecord(d, docId) {
+      return d.get('dateKey', docId) == docId
+        && nonNeg(d.get('completedOrders', 0))
+        && nonNeg(d.get('totalKm', 0))
+        && (!('expireAt' in d) || d.expireAt is timestamp)
+        && (!('locked' in d) || d.locked is bool);
+    }
+    function validAdjustment(d) {
+      return d.get('type', '') in ['bonus', 'deduction']
+        && d.get('amount', 0) is number
+        && d.get('amount', 0) > 0
+        && d.get('amount', 0) <= 100000000
+        && d.get('reason', '') is string
+        && d.get('reason', '').size() > 0
+        && d.get('reason', '').size() <= 1000
+        && d.get('weekKey', '') is string
+        && d.get('weekKey', '').size() == 10
+        && d.get('createdAtMillis', 0) is number
+        && (!('expireAt' in d) || d.expireAt is timestamp);
+    }
+    function validLocation(d) {
+      return (!('lastLat' in d)
+          || (d.lastLat is number && d.lastLat >= -90 && d.lastLat <= 90))
+        && (!('lastLng' in d)
+          || (d.lastLng is number
+              && d.lastLng >= -180 && d.lastLng <= 180))
+        && (!('lastLocationAtMillis' in d)
+          || (d.lastLocationAtMillis is number
+              && d.lastLocationAtMillis >= 0))
+        && (!('lastLocationExpiresAtMillis' in d)
+          || (d.lastLocationExpiresAtMillis is number
+              && d.lastLocationExpiresAtMillis
+                   >= d.get('lastLocationAtMillis', 0)
+              && d.lastLocationExpiresAtMillis
+                   <= d.get('lastLocationAtMillis', 0) + 604800000));
+    }
+    function validOfficeId(d) {
+      return !('officeId' in d)
+        || (d.officeId is string && d.officeId.size() <= 64);
     }
 
     match /users/{uid} {
-      // Owner reads own profile; managers read every profile.
-      allow read: if isOwner(uid) || isManager();      // Creation only by the owner, and only as a driver.
-      // (A manager cannot create a manager doc for someone else.)
+      // Direct get: owner, or a same-office manager. List stays
+      // manager-wide until the app queries by officeId (header 3).
+      allow get: if isOwner(uid) || isManagerFor(uid);
+      allow list: if isManager();
+      // Creation only by the owner, only as a driver, never
+      // pre-blocked / pre-flagged / pre-assigned to an office.
       allow create: if isOwner(uid)
-        && request.resource.data.role == 'driver';
-      // Update: the owner may edit their own profile but NEVER their
-      // own role; a manager may edit ANY other user's doc — data
-      // fields AND role — but never their own doc's role. The two
-      // branches together make self-role-change impossible:
-      //   owner branch  → role must stay unchanged;
-      //   manager branch → uid must differ from the caller.
-      // v27.35 blacklist: a blocked owner cannot edit his own doc
-      // at all (so he cannot clear his own block); managers set and
-      // clear blocked through the manager branch.
-      allow update: if (isOwner(uid)
-          && request.resource.data.role == resource.data.role
-          && resource.data.get('blocked', false) == false)
-        || (isManager() && request.auth.uid != uid);
-      // User docs are never deletable from clients.
+        && request.resource.data.get('role', '') == 'driver'
+        && request.resource.data.get('blocked', false) == false
+        && request.resource.data.get('mustChangePassword', false) == false
+        && request.resource.data.get('officeId', '') == ''
+        && validLocation(request.resource.data)
+        && validOfficeId(request.resource.data);
+      // Owner: own profile, but role/email/block flags/officeId are
+      // not self-editable and the manager stamp cannot be forged.
+      // officeId may be DROPPED by a legacy full-set write from an
+      // older app build (assignment then simply does not stick
+      // until the fleet updates — documented gate); it may never be
+      // changed to a different non-empty value by the owner.
+      // Manager: any other user in the same office (data + role +
+      // block flags + officeId assignment), never their own doc.
+      allow update: if
+        (isOwner(uid)
+          && resource.data.get('blocked', false) == false
+          && request.resource.data.get('role', '')
+               == resource.data.get('role', '')
+          && request.resource.data.get('email', '')
+               == resource.data.get('email', '')
+          && request.resource.data.get('blocked', false)
+               == resource.data.get('blocked', false)
+          && request.resource.data.get('blockedAt', 0)
+               == resource.data.get('blockedAt', 0)
+          && request.resource.data.get('blockedBy', '')
+               == resource.data.get('blockedBy', '')
+          && (request.resource.data.get('officeId', '')
+                == resource.data.get('officeId', '')
+              || request.resource.data.get('officeId', '') == '')
+          && (request.resource.data.get('mustChangePassword', false)
+                == resource.data.get('mustChangePassword', false)
+              || (resource.data.get('mustChangePassword', false) == true
+                  && request.resource.data
+                       .get('mustChangePassword', false) == false))
+          && stampNotForgedOnUpdate(request.resource.data)
+          && validLocation(request.resource.data)
+          && validOfficeId(request.resource.data))
+        || (isManagerFor(uid)
+          && request.auth.uid != uid
+          && request.resource.data.get('role', '')
+               in ['driver', 'manager']
+          && validLocation(request.resource.data)
+          && validOfficeId(request.resource.data));
       allow delete: if false;
 
-      // Raw day records: owner edits own; managers edit any driver's
-      // day (add/edit/delete orders, correct km) — edits sync down
-      // to the driver's device. Manager edits are stamped with
-      // editedByManagerUid/editedByManagerAtMillis by the app.
       match /orders/{docId} {
-        allow read, write: if isManager()
-          || (isOwner(uid) && notBlocked(uid));
+        allow get, list: if (isOwner(uid) && notBlocked(uid))
+          || isManagerFor(uid);
+        allow create: if validOrderRecord(request.resource.data, docId)
+          && ((isOwner(uid) && notBlocked(uid)
+                && request.resource.data.get('locked', false) == false
+                && stampNotForgedOnCreate(request.resource.data))
+              || isManagerFor(uid));
+        allow update: if validOrderRecord(request.resource.data, docId)
+          && ((isOwner(uid) && notBlocked(uid) && notLocked()
+                && request.resource.data.get('locked', false)
+                     == resource.data.get('locked', false)
+                && stampNotForgedOnUpdate(request.resource.data))
+              || isManagerFor(uid));
+        allow delete: if (isOwner(uid) && notBlocked(uid) && notLocked())
+          || isManagerFor(uid);
       }
 
-      // Day summaries: owner + managers read and write. The manager
-      // dashboard reads these (one small doc per driver per day);
-      // manager salary-component edits rewrite them with a stamp.
-      // v27.35 blacklist: blocked owners read/write nothing here.
       match /summaries/{docId} {
-        allow read, write: if isManager()
-          || (isOwner(uid) && notBlocked(uid));
+        allow get, list: if (isOwner(uid) && notBlocked(uid))
+          || isManagerFor(uid);
+        allow create: if validSummary(request.resource.data, docId)
+          && ((isOwner(uid) && notBlocked(uid)
+                && request.resource.data.get('locked', false) == false
+                && stampNotForgedOnCreate(request.resource.data))
+              || isManagerFor(uid));
+        allow update: if validSummary(request.resource.data, docId)
+          && ((isOwner(uid) && notBlocked(uid) && notLocked()
+                && request.resource.data.get('locked', false)
+                     == resource.data.get('locked', false)
+                && stampNotForgedOnUpdate(request.resource.data))
+              || isManagerFor(uid));
+        allow delete: if (isOwner(uid) && notBlocked(uid) && notLocked())
+          || isManagerFor(uid);
       }
 
-      // Manager adjustments (bonus / deduction per driver per week):
-      // ONLY managers may create, edit, or delete them — and never
-      // for their own pay (a manager cannot grant himself a bonus).
-      // Drivers may READ their own adjustments (so every bonus and
-      // every deduction is visible to them with its reason), but
-      // never write them. Creation additionally requires a positive
-      // amount, a non-empty reason, a valid type, and createdBy equal
-      // to the calling manager (no spoofed stamps).
-      // v27.35 retention: the ONE exception to "drivers never write
-      // adjustments" is the backfill stamping ONLY the `expireAt`
-      // field on their own adjustment docs — the affected-keys
-      // check below makes any other owner edit impossible.
+      // Manager adjustments: only managers write, never for their
+      // own pay; drivers read their own. The one owner-write
+      // exception remains stamping ONLY expireAt (retention
+      // backfill). Manager updates are now shape-validated too;
+      // createdBy must be the calling manager (the app re-stamps on
+      // edit), so stamps cannot be spoofed.
       match /adjustments/{docId} {
-        allow read: if isManager()
-          || (isOwner(uid) && notBlocked(uid));
-        allow create: if isManager() && request.auth.uid != uid
-          && request.resource.data.createdBy == request.auth.uid
-          && request.resource.data.type in ['bonus', 'deduction']
-          && request.resource.data.amount is number
-          && request.resource.data.amount > 0
-          && request.resource.data.reason is string
-          && request.resource.data.reason.size() > 0;
-        allow update: if (isManager() && request.auth.uid != uid)
-          || (isOwner(uid) && notBlocked(uid) && request.resource.data
-              .diff(resource.data).affectedKeys().hasOnly(['expireAt']));
-        allow delete: if isManager()
+        allow get, list: if (isOwner(uid) && notBlocked(uid))
+          || isManagerFor(uid);
+        allow create: if isManagerFor(uid)
+          && request.auth.uid != uid
+          && request.resource.data.get('createdBy', '')
+               == request.auth.uid
+          && validAdjustment(request.resource.data);
+        allow update: if (isManagerFor(uid)
+            && request.auth.uid != uid
+            && request.resource.data.get('createdBy', '')
+                 == request.auth.uid
+            && validAdjustment(request.resource.data))
+          || (isOwner(uid) && notBlocked(uid)
+            && request.resource.data.diff(resource.data)
+                 .affectedKeys().hasOnly(['expireAt']));
+        allow delete: if isManagerFor(uid)
           && request.auth.uid != uid;
       }
 
-      // Permanent weekly salary rollups (v27.35 retention): one doc
-      // per driver per week, holding the week's salary components
-      // with adjustments folded into the stored total. Owner +
-      // managers read and write; NOBODY deletes from a client, and
-      // NO TTL policy is ever enabled on this collection — these
-      // docs are the totals that must survive after the detail docs
-      // TTL-expire.
+      // Permanent weekly salary rollups. Delete is denied for
+      // EVERYONE from a client — and now actually denied, because
+      // no `write` grant covers it (header note 1).
       match /weekRollups/{weekKey} {
-        allow read, write: if isManager()
-          || (isOwner(uid) && notBlocked(uid));
+        allow get, list: if (isOwner(uid) && notBlocked(uid))
+          || isManagerFor(uid);
+        allow create: if validRollup(request.resource.data, weekKey)
+          && ((isOwner(uid) && notBlocked(uid)
+                && request.resource.data.get('locked', false) == false)
+              || isManagerFor(uid));
+        allow update: if validRollup(request.resource.data, weekKey)
+          && ((isOwner(uid) && notBlocked(uid) && notLocked()
+                && request.resource.data.get('locked', false)
+                     == resource.data.get('locked', false))
+              || isManagerFor(uid));
         allow delete: if false;
       }
     }
 
-    // LOGIN LOOKUP COLLECTIONS (username / phone / email-username):
-    // single-document GET is allowed WITHOUT sign-in (login
-    // resolution happens before authentication), but LIST is DENIED
-    // — nobody can enumerate all users. Writes are create-only and
-    // fail-if-exists, so a race between two sign-ups cannot produce
-    // a duplicate username or phone: the second create is rejected
-    // server-side. Updates go through delete + create (username
-    // change). Deletes only by the mapping's owner.
-    //   usernames/{lowercased username} → {email, uid}
-    //   phones/{sha256(normalized phone)} → {email, uid}
-    //     (raw phone numbers are NEVER doc ids)
-    //   emailUsernames/{sha256(lowercased email)} → {username, uid}
-    // Lookup docs contain ONLY email/username/uid — never passwords.
-    // NO default or seeded credential exists anywhere: accounts are
-    // created by users via sign-up or by the owner in the Auth
-    // console; the first manager is bootstrapped by setting
-    // role='manager' (+ mustChangePassword=true for the admin
-    // account) on its user doc in the console.
+    // LOGIN LOOKUP COLLECTIONS. Single-doc GET without sign-in
+    // (pre-auth resolution), LIST denied, create-only fail-if-exists,
+    // deletes only by the mapping owner, and the doc shape is locked
+    // to exactly the two fields the app writes (header note 6).
+    //   usernames/{lowercased username}      -> {email, uid}
+    //   phones/{sha256(normalized phone)}    -> {email, uid}
+    //   emailUsernames/{sha256(lower email)} -> {username, uid}
     match /usernames/{key} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['email', 'uid'])
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('email', '') is string
+        && request.resource.data.get('email', '').size() > 0
+        && request.resource.data.get('email', '').size() <= 254
         && !exists(/databases/$(database)/documents/usernames/$(key));
       allow update: if false;
-      // v27.35: deleting a NON-EXISTENT mapping is a no-op, not a
-      // denial — the old code read resource.data.uid on a null
-      // resource and failed username changes for console-created
-      // accounts that never got a mapping. The app still gets
-      // first and skips missing mappings; this is defence in depth.
       allow delete: if signedIn()
         && (!exists(/databases/$(database)/documents/usernames/$(key))
-          || resource.data.uid == request.auth.uid);
+          || resource.data.get('uid', '') == request.auth.uid);
     }
     match /phones/{key} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['email', 'uid'])
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('email', '') is string
+        && request.resource.data.get('email', '').size() > 0
+        && request.resource.data.get('email', '').size() <= 254
         && !exists(/databases/$(database)/documents/phones/$(key));
       allow update: if false;
       allow delete: if signedIn()
         && (!exists(/databases/$(database)/documents/phones/$(key))
-          || resource.data.uid == request.auth.uid);
+          || resource.data.get('uid', '') == request.auth.uid);
     }
     match /emailUsernames/{key} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && !exists(/databases/$(database)/documents/emailUsernames/$(key));
-      // Username change rewrites the owner's own reminder doc.
+        && request.resource.data.keys().hasOnly(['username', 'uid'])
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('username', '') is string
+        && request.resource.data.get('username', '').size() <= 100
+        && !exists(
+             /databases/$(database)/documents/emailUsernames/$(key));
       allow update: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+        && resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.keys().hasOnly(['username', 'uid'])
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('username', '') is string
+        && request.resource.data.get('username', '').size() <= 100;
       allow delete: if signedIn()
-        && (!exists(/databases/$(database)/documents/emailUsernames/$(key))
-          || resource.data.uid == request.auth.uid);
+        && (!exists(
+              /databases/$(database)/documents/emailUsernames/$(key))
+          || resource.data.get('uid', '') == request.auth.uid);
     }
   }
 }

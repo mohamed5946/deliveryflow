@@ -84,8 +84,10 @@ class AppLogEntry {
           (l) => l.name == m['l'],
           orElse: () => AppLogLevel.info,
         ),
-        message: message,
-        detail: m['d'] as String?,
+        message: redactLogText(message),
+        detail: (m['d'] as String?) == null
+            ? null
+            : redactLogText(m['d'] as String),
       );
     } catch (_) {
       return null;
@@ -108,6 +110,55 @@ class AppLogEntry {
 /// Formats any thrown object as `Type: message` for log details and
 /// the technical-reason line in failure dialogs.
 String formatLogError(Object error) => '${error.runtimeType}: $error';
+
+/// Privacy redaction for diagnostics text (elite-rules). The log is
+/// copied/shared for support, so it must never carry credentials or
+/// customer/driver PII even when a call site logs a raw share
+/// payload, an exception message, or a URL. Applied centrally in
+/// [AppLogService.log] (before persisting) and again when decoding
+/// stored entries, so entries written by older builds are also
+/// redacted on read/export. Deliberately conservative: error codes,
+/// categories and counts survive; only the patterns below are
+/// masked. Free-text addresses cannot be pattern-matched reliably,
+/// so share call sites log lengths instead of label text.
+String redactLogText(String input) {
+  var out = input;
+  // Secrets first: Bearer <token>, then key=value / key: value.
+  out = out.replaceAll(
+    RegExp(r'\bBearer\s+\S+', caseSensitive: false),
+    'Bearer [redacted]',
+  );
+  out = out.replaceAllMapped(
+    RegExp(r'\b(password|passwd|pwd|token|secret|api[_-]?key|'
+        r'authorization|auth)\s*[:=]\s*\S+',
+        caseSensitive: false),
+    (m) => '${m[1]}=[redacted]',
+  );
+  // URLs: keep scheme+host+path for diagnosis, drop the query and
+  // fragment (share links and signed URLs carry tokens there).
+  out = out.replaceAllMapped(
+    RegExp(r'(https?://[^\s?#]+)[?#]\S*'),
+    (m) => '${m[1]}?[redacted]',
+  );
+  // Email addresses.
+  out = out.replaceAll(
+    RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'),
+    '[email]',
+  );
+  // Egyptian mobiles in any written form (+20 / 0020 / 0 prefix).
+  out = out.replaceAll(
+    RegExp(r'(?<!\d)(?:\+?20|0020|0)?1[0125]\d{8}(?!\d)'),
+    '[phone]',
+  );
+  // Coordinate pairs (customer/driver positions).
+  out = out.replaceAll(
+    RegExp(r'-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}'),
+    '[coords]',
+  );
+  // Long hex strings (lookup hashes, tokens, keys).
+  out = out.replaceAll(RegExp(r'\b[0-9a-fA-F]{32,}\b'), '[hex]');
+  return out;
+}
 
 class AppLogService {
   static const String boxName = 'app_log';
@@ -151,8 +202,10 @@ class AppLogService {
         timestampMillis: DateTime.now().millisecondsSinceEpoch,
         category: category,
         level: level,
-        message: message,
-        detail: detailParts.isEmpty ? null : detailParts.join(' — '),
+        message: redactLogText(message),
+        detail: detailParts.isEmpty
+            ? null
+            : redactLogText(detailParts.join(' — ')),
       );
       unawaited(
         box.add(entry.encode()).then((_) => _prune(box)).catchError((_) {}),
