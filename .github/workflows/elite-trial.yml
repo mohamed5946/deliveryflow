@@ -95,13 +95,13 @@ jobs:
       - name: Build elite trial APK (profile, arm64-v8a only)
         run: >-
           flutter build apk --profile --flavor eliteTrial
-          --target-platform android-arm64
+          --target-platform android-arm64 --split-per-abi
           --dart-define=ELITE_TRIAL=true
 
       - name: APK size + ABI gate
         run: |
-          apk=$(ls build/app/outputs/flutter-apk/*eliteTrial*profile*.apk \
-                 build/app/outputs/flutter-apk/*elitetrial*profile*.apk \
+          apk=$(ls build/app/outputs/flutter-apk/*elitetrial*profile*arm64-v8a*.apk \
+                 build/app/outputs/flutter-apk/*eliteTrial*profile*arm64-v8a*.apk \
                  2>/dev/null | head -n 1)
           if [ -z "$apk" ]; then
             echo "Trial APK not found; outputs were:" >&2
