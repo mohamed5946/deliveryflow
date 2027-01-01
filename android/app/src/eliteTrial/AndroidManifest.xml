@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Elite-trial flavor ONLY: DF2 round/adaptive launcher icon.
+         The prod flavor keeps the production icon from src/main
+         untouched (no roundIcon, original mipmaps). -->
+    <application android:roundIcon="@mipmap/ic_launcher_round" />
+</manifest>

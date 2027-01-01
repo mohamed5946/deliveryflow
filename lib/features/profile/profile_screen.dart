@@ -31,6 +31,7 @@ import '../../theme/theme_reveal.dart';
 import '../../theme/bin_eating_delete_button.dart';
 import '../../theme/top_snack_bar.dart';
 import '../../theme/pressable.dart';
+import '../registration/elite_trial_invite_button.dart';
 import '../registration/glass_otp.dart';
 
 /// Profile / account hub: the single settings control center.
@@ -863,6 +864,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               // ── بطاقة الهوية ───────────────────────────────
               _identityCard(l10n, settings),
               const SizedBox(height: 12),
+              // Elite-trial builds only (compile-time flag): preview
+              // entry for the invite-code page. Renders nothing in
+              // production.
+              const EliteTrialInviteButton(),
               // ── قائمة الأقسام: بطاقة مستقلة لكل قسم ──
               // v27.31: separated cards (one card per section,
               // like the Weekly schedule day cards) + staggered

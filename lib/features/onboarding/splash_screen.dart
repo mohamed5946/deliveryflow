@@ -4,8 +4,10 @@ import 'package:deliveryflow/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/elite_trial.dart';
 import '../../theme/design_system.dart';
 import 'df_monogram.dart';
+import 'elite_trial_splash_visual.dart';
 
 /// v27.32 splash/entry: the COMBINED DF mark rebuilt to match the
 /// reference video's actual motion (v27.31's instant outline -> solid
@@ -36,11 +38,22 @@ import 'df_monogram.dart';
 /// The running motorcycle is gone from the ENTRY; motorcycle courier
 /// branding is untouched INSIDE the app (home header, About, etc.).
 class SplashScreen extends ConsumerStatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.eliteTrial = kEliteTrial});
+
+  /// Elite-trial build only (`--dart-define=ELITE_TRIAL=true`):
+  /// swaps in the DF2 kit visual, shortens the entry and allows
+  /// tap-to-skip. Production keeps the exact sequence below.
+  /// Injectable so tests can exercise both modes.
+  final bool eliteTrial;
 
   /// Total entry time: EXACTLY 2500ms (draw 1000 + sweep 1000 +
   /// name fade 500). Kept public so tests can assert the budget.
   static const totalDuration = Duration(milliseconds: 2500);
+
+  /// Trial entry budget: the kit's 4.9s choreography compressed to
+  /// 2200ms. Routing, the app-lock gate and the destination are
+  /// unchanged — only the visual and the clock differ.
+  static const trialTotalDuration = Duration(milliseconds: 2200);
 
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
@@ -77,12 +90,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   void _onGateChanged() => _maybeStart();
 
+  /// Trial-only tap-to-skip, checked at tap time (not build time,
+  /// so the handler is never stale). A no-op in production and
+  /// before the lock gate opens.
+  void _onTap() {
+    if (widget.eliteTrial && _started) _goHome();
+  }
+
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: SplashScreen.totalDuration,
+      duration: widget.eliteTrial
+          ? SplashScreen.trialTotalDuration
+          : SplashScreen.totalDuration,
     );
     _draw = _controller.drive(
       CurveTween(curve: const Interval(0.0, 0.40, curve: Curves.easeOut)),
@@ -121,10 +143,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // white D reads exactly like the video at every stage.
     const background = Color(0xFF0A0A0A);
     return Scaffold(
-      backgroundColor: background,
-      body: AnimatedBuilder(
+      backgroundColor: widget.eliteTrial
+          ? const Color(0xFF0B0D12)
+          : background,
+      body: GestureDetector(
+        // Trial only: tap skips the intro. Production ignores taps
+        // exactly as before, and a tap before the lock gate opens
+        // never skips (the lock is never bypassed).
+        behavior: HitTestBehavior.opaque,
+        onTap: _onTap,
+        child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
+          if (widget.eliteTrial) {
+            return EliteTrialSplashVisual(
+              progress: reduceMotion ? 1.0 : _controller.value,
+              tagline: l10n.workSmarterTagline,
+            );
+          }
           final draw = reduceMotion ? 1.0 : _draw.value;
           final sweep = reduceMotion ? 1.0 : _sweep.value;
           final nameOpacity = reduceMotion ? 1.0 : _name.value;
@@ -168,6 +204,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             ),
           );
         },
+        ),
       ),
     );
   }

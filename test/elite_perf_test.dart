@@ -262,13 +262,14 @@ void main() {
     });
 
     test('elite CI cannot publish: read-only, no secrets, no release', () {
-      expect(eliteCi, contains('branches: [elite-trial, elite-perf]'));
+      expect(eliteCi, contains('branches: [elite-trial, elite-perf, elite-assets]'));
       expect(eliteCi, contains('contents: read'));
       expect(eliteCi, isNot(contains('contents: write')));
       expect(eliteCi, isNot(contains('secrets.')),
           reason: 'trial workflow must never touch signing secrets');
       expect(eliteCi, isNot(contains('action-gh-release')));
       expect(eliteCi, contains('--flavor eliteTrial'));
+      expect(eliteCi, contains('--dart-define=ELITE_TRIAL=true'));
       expect(eliteCi, contains('--target-platform android-arm64'));
       expect(eliteCi, contains('check_apk_size.sh'));
       expect(eliteCi, contains('check_format_changed.sh'));
