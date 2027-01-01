@@ -1,0 +1,1 @@
+{"name":"deliveryflow-invite-worker","private":true,"scripts":{"deploy:trial":"wrangler deploy","dev":"wrangler dev","test":"node --test"},"type":"module"}
