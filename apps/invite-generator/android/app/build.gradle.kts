@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val trialKeystore: String? = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
+val trialPassword: String? = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
+
 android {
     namespace = "com.valor.invite_generator"
     compileSdk = flutter.compileSdkVersion
@@ -29,8 +32,6 @@ android {
 
     // Stable ELITE TRIAL signing (CI secret, same key as DeliveryFlow
     // trial): new builds install OVER previous trial builds.
-    val trialKeystore = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
-    val trialPassword = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
     if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
         signingConfigs {
             create("eliteTrial") {

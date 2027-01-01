@@ -60,6 +60,9 @@ if (!hasReleaseKey) {
     }
 }
 
+val trialKeystore: String? = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
+val trialPassword: String? = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
+
 android {
     namespace = "com.valor.deliveryflow"
     compileSdk = flutter.compileSdkVersion
@@ -68,8 +71,6 @@ android {
     // Stable ELITE TRIAL signing (CI secret): every trial APK is signed
     // with the same trial key so new trial builds install OVER the
     // previous trial build without uninstall. Never used for release.
-    val trialKeystore = System.getenv("ELITE_TRIAL_KEYSTORE_PATH")
-    val trialPassword = System.getenv("ELITE_TRIAL_KEYSTORE_PASSWORD")
     if (!trialKeystore.isNullOrBlank() && !trialPassword.isNullOrBlank()) {
         signingConfigs {
             create("eliteTrial") {

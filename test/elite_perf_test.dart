@@ -243,8 +243,10 @@ void main() {
 
     test('release signing is fail-closed (no debug fallback)', () {
       expect(gradle, contains('fail-closed'));
-      expect(gradle, isNot(contains('signingConfigs.getByName("debug")')),
-          reason: 'release must never fall back to the debug key');
+      // Profile (trial) may fall back to debug only when the stable
+      // trial key is absent; release signing stays fail-closed.
+      expect(gradle, contains('findByName("eliteTrial")'));
+      expect(gradle, contains('signingConfig = if (hasReleaseKey)'));
       expect(gradle, contains('Release build refused'));
     });
 
@@ -261,13 +263,17 @@ void main() {
       expect(manifest, contains(r'android:label="${appLabel}"'));
     });
 
-    test('elite CI cannot publish: read-only, no secrets, no release', () {
+    test('elite CI cannot publish: read-only, trial secret only, no release',
+        () {
       expect(eliteCi,
           contains('branches: [elite-trial, elite-perf, elite-assets]'));
       expect(eliteCi, contains('contents: read'));
       expect(eliteCi, isNot(contains('contents: write')));
-      expect(eliteCi, isNot(contains('secrets.')),
-          reason: 'trial workflow must never touch signing secrets');
+      // Only the stable TRIAL signing secret (install-over upgrades);
+      // never production/release signing secrets.
+      expect(eliteCi, contains('secrets.ELITE_TRIAL_KEYSTORE_B64'));
+      expect(eliteCi, isNot(contains('KEYSTORE_B64: \${{ secrets.KEYSTORE')));
+      expect(eliteCi.toLowerCase(), isNot(contains('release_keystore')));
       expect(eliteCi, isNot(contains('action-gh-release')));
       expect(eliteCi, contains('--flavor eliteTrial'));
       expect(eliteCi, contains('--dart-define=ELITE_TRIAL=true'));
