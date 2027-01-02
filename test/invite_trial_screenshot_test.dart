@@ -117,10 +117,11 @@ Future<void> _loadGeminiSplashFontsForGolden() async {
       }
     }
   }
-  for (final path in [
-    '/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',
-    '/usr/share/fonts/truetype/noto/NotoSansArabic-Medium.ttf',
-  ]) {
+  // Deterministic Arabic glyphs in every test host (CI has no
+  // Noto Sans Arabic); test harness only, app still uses system.
+  loader.addFont(rootBundle.load('assets/fonts/Cairo.ttf'));
+  added = true;
+  for (final path in <String>[]) {
     if (File(path).existsSync()) {
       loader.addFont(file(path));
       added = true;
