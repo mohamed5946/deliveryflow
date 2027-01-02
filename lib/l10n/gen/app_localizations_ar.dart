@@ -1751,6 +1751,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsGroupSupportDiagnostics => 'الدعم والتشخيص';
 
   @override
+  String get appSection => 'التطبيق';
+
+  @override
   String get cloudAccountLabel => 'حساب السحابة';
 
   @override

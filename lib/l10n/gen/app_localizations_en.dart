@@ -1761,6 +1761,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupSupportDiagnostics => 'Support & diagnostics';
 
   @override
+  String get appSection => 'Application';
+
+  @override
   String get cloudAccountLabel => 'Cloud account';
 
   @override

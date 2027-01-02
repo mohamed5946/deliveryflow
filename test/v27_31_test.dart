@@ -330,7 +330,7 @@ void main() {
       currentTabIndexNotifier.value = 0;
     });
 
-    testWidgets('settings renders 7 group cards with items inside',
+    testWidgets('settings renders 7 group cards with main buttons inside',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0;
@@ -353,10 +353,15 @@ void main() {
           reason: 'missing settings group card for $g',
         );
       }
-      // Items are inside the cards — no detail page to open.
+      // Main buttons are inside the cards; inner rows are not.
       await tester.ensureVisible(find.text('عن DeliveryFlow'));
       await tester.pump();
       expect(tester.takeException(), isNull);
+      expect(find.text('01557887719'), findsNothing);
+      final about = find.byKey(const ValueKey('settingsMain-about'));
+      await tester.tap(about);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('01557887719'), findsOneWidget);
     });
 

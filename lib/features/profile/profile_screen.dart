@@ -720,30 +720,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  // ── Build: 7 grouped settings cards (elite-settings trial) ─────
+  // ── Build: settings main page (elite-settings trial) ─────────
   //
-  // The menu is exactly seven floating cards, each with its Arabic
-  // title inside the card and its items inside the same card — no
-  // detail pages, no sheets. Frequent/important groups first,
-  // rare/dangerous items low inside their group (clear-all last in
-  // Data, developer tools last in Support). Every control that was
-  // reachable in the old 11-section hub lives in exactly one group:
-  //   1 الحساب والشغل      identity/setup, cloud, management,
-  //                        work preferences, salary
-  //   2 التوصيل والموقع    automatic navigation, mart location
-  //   3 الإشعارات والتذكيرات notifications + religious reminders
-  //   4 المظهر واللغة      theme mode, presets, language, time format
-  //   5 الأمان والخصوصية   app lock, privacy note
-  //   6 البيانات والمزامنة export, backup, restore, counts, updates,
-  //                        clear-all (last, destructive)
-  //   7 الدعم والتشخيص     about/contact/call, developer mode,
-  //                        developer-only diagnostics
-  // Duplicates removed in this reorganisation: the quick-links
-  // section (reports = bottom-nav tab, notifications + help were
-  // second copies of the notifications/about controls), the help
-  // sheet (same rows as About; its call button moved here), the
-  // notifications sheet, and the second daily-reminder time row
-  // (two rows edited the same fields).
+  // Mohamed's confirmed layout, exactly:
+  //   * The profile card is FIXED at the top; only the settings
+  //     groups scroll underneath it.
+  //   * The main page shows ONLY the main setting buttons. Related
+  //     buttons are grouped inside one large outer card per domain,
+  //     with the group name above the buttons inside that card.
+  //   * NO inner controls on the main page: no toggles, radios,
+  //     values or info rows. Every inner setting lives inside its
+  //     own button's page (weekly goals inside Application, salary
+  //     internals inside Salary, and so on).
+  //   * Every main button/function that existed before is present
+  //     exactly once, in the original raised inner-card shape:
+  //       الحساب والشغل        trial invite, cloud account,
+  //                            management (managers), Application,
+  //                            Salary
+  //       التوصيل والموقع      automatic navigation, mart location
+  //       الإشعارات والتذكيرات notifications (+ religious reminders
+  //                            and reminder health inside its page)
+  //       المظهر واللغة        appearance, language, time format
+  //       الأمان والخصوصية     app lock, privacy
+  //       البيانات والمزامنة   data management, updates
+  //       الدعم والتشخيص       about, developer mode (diagnostics
+  //                            inside its page once unlocked)
 
   @override
   Widget build(BuildContext context) {
@@ -793,51 +794,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         index: 0,
                         id: 'accountWork',
                         title: l10n.settingsGroupAccountWork,
-                        children: _accountWorkChildren(
-                            l10n, settings, showManagement),
+                        children:
+                            _accountWorkButtons(l10n, showManagement),
                       ),
                       _groupCard(
                         index: 1,
                         id: 'deliveryLocation',
                         title: l10n.settingsGroupDeliveryLocation,
-                        children: _deliveryChildren(context, ref),
+                        children: _deliveryButtons(l10n),
                       ),
                       _groupCard(
                         index: 2,
                         id: 'notificationsReminders',
                         title: l10n.settingsGroupNotificationsReminders,
-                        children: _notificationRows(
-                          l10n: l10n,
-                          settings: settings,
-                          notifier: ref.read(settingsProvider.notifier),
-                          dailyTime: TimeOfDay(
-                              hour: settings.dailyReminderHour,
-                              minute: settings.dailyReminderMinute),
-                        ),
+                        children: _notificationButtons(l10n),
                       ),
                       _groupCard(
                         index: 3,
                         id: 'appearanceLanguage',
                         title: l10n.settingsGroupAppearanceLanguage,
-                        children: _appearanceChildren(context, ref),
+                        children: _appearanceButtons(l10n),
                       ),
                       _groupCard(
                         index: 4,
                         id: 'securityPrivacy',
                         title: l10n.settingsGroupSecurityPrivacy,
-                        children: _securityChildren(l10n, settings),
+                        children: _securityButtons(l10n),
                       ),
                       _groupCard(
                         index: 5,
                         id: 'dataSync',
                         title: l10n.settingsGroupDataSync,
-                        children: _dataRows(context, ref),
+                        children: _dataButtons(l10n),
                       ),
                       _groupCard(
                         index: 6,
                         id: 'supportDiagnostics',
                         title: l10n.settingsGroupSupportDiagnostics,
-                        children: _supportChildren(context, ref),
+                        children: _supportButtons(l10n),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -851,10 +845,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// One large outer settings card. The group/domain title is the
-  /// first thing inside it; every related setting below keeps its
-  /// own existing inner-card shape. No decorative group icon or
-  /// description: Mohamed confirmed title + inner cards only.
+  /// One large outer settings card. The group name sits above the
+  /// related main buttons inside it; every button keeps the
+  /// original raised inner-card shape. No decorative group icon or
+  /// description, and no inner controls: title + main buttons only.
   Widget _groupCard({
     required int index,
     required String id,
@@ -915,64 +909,157 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  List<Widget> _accountWorkChildren(
-      AppLocalizations l10n, UserSettings settings, bool showManagement) {
+  /// One main setting button on the main page: the original raised
+  /// inner-card shape (icon + full label + chevron), nothing else.
+  Widget _mainButton({
+    required String id,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) =>
+      _menuRow(
+        key: ValueKey('settingsMain-$id'),
+        icon: icon,
+        label: label,
+        onTap: onTap,
+      );
+
+  /// A main button that opens its own page holding exactly that
+  /// button's inner settings. The title is resolved from l10n inside
+  /// the page, so switching Arabic/English updates it live.
+  Widget _detailButton({
+    required String id,
+    required IconData icon,
+    required String Function(AppLocalizations) title,
+    required List<Widget> Function(BuildContext, WidgetRef) bodyBuilder,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return _mainButton(
+      id: id,
+      icon: icon,
+      label: title(l10n),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SettingsDetailPage(
+            title: title,
+            bodyBuilder: bodyBuilder,
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _accountWorkButtons(
+      AppLocalizations l10n, bool showManagement) {
     return [
       // Identity/setup is the fixed profile card above the scroll
       // area, so it is intentionally not duplicated in this group.
       // Elite-trial builds only (compile-time flag): invite-code
       // page preview. Renders nothing in production.
       const EliteTrialInviteButton(),
-      const SizedBox(height: 8),
-      _menuRow(
+      _mainButton(
+        id: 'cloudAccount',
         icon: Icons.cloud_rounded,
         label: l10n.cloudAccountLabel,
         onTap: () => context.push('/cloud-account'),
       ),
       if (showManagement)
-        _menuRow(
+        _mainButton(
+          id: 'management',
           icon: Icons.supervisor_account_rounded,
           label: l10n.managementLabel,
           onTap: () => context.push('/management'),
         ),
-      _subhead(l10n.workPrefsSection),
-      ..._workPrefsRows(context, ref),
-      _subhead(l10n.salarySection),
-      ..._salaryRows(context, ref),
+      // Application: weekly goals + default break live inside here.
+      _detailButton(
+        id: 'application',
+        icon: Icons.apps_rounded,
+        title: (l) => l.appSection,
+        bodyBuilder: (ctx, ref) => [
+          _subhead(AppLocalizations.of(ctx).workPrefsSection),
+          ..._workPrefsRows(ctx, ref),
+        ],
+      ),
+      // Salary: every salary internal lives inside here.
+      _detailButton(
+        id: 'salary',
+        icon: Icons.payments_rounded,
+        title: (l) => l.salarySection,
+        bodyBuilder: _salaryRows,
+      ),
     ];
   }
 
-  List<Widget> _deliveryChildren(BuildContext ctx, WidgetRef ref) {
-    final l10n = AppLocalizations.of(ctx);
-    final settings = ref.watch(settingsProvider);
+  List<Widget> _deliveryButtons(AppLocalizations l10n) {
     return [
-      _menuRow(
+      _mainButton(
+        id: 'autoNav',
         icon: Icons.navigation_rounded,
         label: l10n.autoNavSection,
-        onTap: () => Navigator.of(ctx).push(
+        onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const AutomaticNavigationSettingsPage(),
           ),
         ),
       ),
-      _valueRow(
+      _mainButton(
+        id: 'martLocation',
         icon: Icons.store_rounded,
         label: l10n.martLocationLabel,
-        value: settings.hasMart
-            ? '${settings.martLat!.toStringAsFixed(5)}, '
-                '${settings.martLng!.toStringAsFixed(5)}'
-            : l10n.martNotSaved,
-        onTap: () => ctx.push('/mart-picker'),
+        onTap: () => context.push('/mart-picker'),
       ),
     ];
   }
 
-  List<Widget> _appearanceChildren(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _notificationButtons(AppLocalizations l10n) {
+    return [
+      _detailButton(
+        id: 'notifications',
+        icon: Icons.notifications_rounded,
+        title: (l) => l.notificationsSection,
+        bodyBuilder: (ctx, ref) {
+          final settings = ref.watch(settingsProvider);
+          return _notificationRows(
+            l10n: AppLocalizations.of(ctx),
+            settings: settings,
+            notifier: ref.read(settingsProvider.notifier),
+            dailyTime: TimeOfDay(
+                hour: settings.dailyReminderHour,
+                minute: settings.dailyReminderMinute),
+          );
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _appearanceButtons(AppLocalizations l10n) {
+    return [
+      _detailButton(
+        id: 'appearance',
+        icon: Icons.palette_rounded,
+        title: (l) => l.appearanceSection,
+        bodyBuilder: _appearanceRows,
+      ),
+      _detailButton(
+        id: 'language',
+        icon: Icons.language_rounded,
+        title: (l) => l.languageSection,
+        bodyBuilder: _languageRows,
+      ),
+      _detailButton(
+        id: 'timeFormat',
+        icon: Icons.schedule_rounded,
+        title: (l) => l.timeFormatSection,
+        bodyBuilder: _timeFormatRows,
+      ),
+    ];
+  }
+
+  List<Widget> _appearanceRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     return [
-      _subhead(l10n.appearanceSection),
       Builder(
         builder: (rowCtx) => _radioRow(
           icon: Icons.brightness_auto_rounded,
@@ -1001,7 +1088,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       _subhead(l10n.chooseTheme),
       _presetsGrid(settings, notifier),
-      _subhead(l10n.languageSection),
+    ];
+  }
+
+  List<Widget> _languageRows(BuildContext ctx, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    return [
       _radioRow(
         icon: Icons.language_rounded,
         label: 'العربية',
@@ -1015,7 +1108,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         selected: settings.languageCode == 'en',
         onTap: () => notifier.update((s) => s..languageCode = 'en'),
       ),
-      _subhead(l10n.timeFormatSection),
+    ];
+  }
+
+  List<Widget> _timeFormatRows(BuildContext ctx, WidgetRef ref) {
+    final l10n = AppLocalizations.of(ctx);
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    return [
       _radioRow(
         icon: Icons.schedule_rounded,
         label: l10n.timeFormatSystem,
@@ -1039,7 +1139,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ];
   }
 
-  List<Widget> _securityChildren(AppLocalizations l10n, UserSettings settings) {
+  List<Widget> _securityButtons(AppLocalizations l10n) {
+    return [
+      _detailButton(
+        id: 'appLock',
+        icon: Icons.fingerprint_rounded,
+        title: (l) => l.appLock,
+        bodyBuilder: (ctx, ref) => _appLockRows(
+            AppLocalizations.of(ctx), ref.watch(settingsProvider)),
+      ),
+      _detailButton(
+        id: 'privacy',
+        icon: Icons.privacy_tip_rounded,
+        title: (l) => l.privacyInfo,
+        bodyBuilder: (ctx, ref) => [_aboutRow(AppLocalizations.of(ctx))],
+      ),
+    ];
+  }
+
+  List<Widget> _appLockRows(AppLocalizations l10n, UserSettings settings) {
     final notifier = ref.read(settingsProvider.notifier);
     return [
       _toggleRow(
@@ -1095,15 +1213,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           }
         },
       ),
-      _aboutRow(l10n),
     ];
   }
 
-  List<Widget> _supportChildren(BuildContext ctx, WidgetRef ref) {
+  List<Widget> _dataButtons(AppLocalizations l10n) {
+    return [
+      _detailButton(
+        id: 'dataManagement',
+        icon: Icons.folder_copy_rounded,
+        title: (l) => l.dataSection,
+        bodyBuilder: _dataRows,
+      ),
+      _mainButton(
+        id: 'updates',
+        icon: Icons.system_update_rounded,
+        label: l10n.updates,
+        onTap: () => context.push('/updates'),
+      ),
+    ];
+  }
+
+  List<Widget> _supportButtons(AppLocalizations l10n) {
+    return [
+      _detailButton(
+        id: 'about',
+        icon: Icons.info_rounded,
+        title: (l) => l.aboutApp,
+        bodyBuilder: _aboutRows,
+      ),
+      _detailButton(
+        id: 'developerMode',
+        icon: Icons.code_rounded,
+        title: (l) => l.developerMode,
+        bodyBuilder: _developerRows,
+      ),
+    ];
+  }
+
+  List<Widget> _developerRows(BuildContext ctx, WidgetRef ref) {
     final l10n = AppLocalizations.of(ctx);
     final settings = ref.watch(settingsProvider);
     return [
-      ..._aboutRows(ctx, ref),
       _valueRow(
         icon: Icons.code_rounded,
         label: l10n.developerMode,
@@ -1114,8 +1264,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       // Developer-only diagnostics (test notifications, status
       // card, diagnostics log) — hidden until Developer Mode is
-      // unlocked, exactly as before; they used to hide inside the
-      // notifications section.
+      // unlocked, exactly as before, and only inside this page.
       if (settings.developerModeUnlocked) ...[
         const SizedBox(height: 4),
         _actionRow(
@@ -1404,12 +1553,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         label: l10n.recordCounts,
         value:
             '${counts['schedules']}/${counts['orderRecords']}/${counts['sessions']}',
-      ),
-      const SizedBox(height: 4),
-      _menuRow(
-        icon: Icons.system_update_rounded,
-        label: l10n.updates,
-        onTap: () => ctx.push('/updates'),
       ),
       const SizedBox(height: 4),
       _actionRow(
@@ -2280,12 +2423,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Menu card: icon + full label, chevron at the end.
   Widget _menuRow({
+    Key? key,
     required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return _innerCard(
+      key: key,
       onTap: onTap,
       child: Row(
         children: [
@@ -2520,6 +2665,57 @@ class SettingsGroupCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
         child: child,
+      ),
+    );
+  }
+}
+
+/// One main button's own page: the button name above its inner
+/// settings, inside the same large outer card as the main-page
+/// groups. Pushed inside the profile branch, so the floating
+/// bottom nav stays visible and the scroll area clears it.
+class SettingsDetailPage extends ConsumerWidget {
+  const SettingsDetailPage({
+    super.key,
+    required this.title,
+    required this.bodyBuilder,
+  });
+
+  final String Function(AppLocalizations) title;
+  final List<Widget> Function(BuildContext, WidgetRef) bodyBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final name = title(l10n);
+    return GlassScaffold(
+      appBar: AppBar(title: Text(name)),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          key: const ValueKey('settingsDetailScroll'),
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + GlassTokens.navClearanceOf(context)),
+          child: SettingsGroupCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    name,
+                    softWrap: true,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...bodyBuilder(context, ref),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

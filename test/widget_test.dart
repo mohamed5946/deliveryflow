@@ -202,7 +202,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // Elite-settings: theme rows live inside المظهر واللغة card.
+      // Theme rows live inside the Appearance button's page.
+      final appearance =
+          find.byKey(const ValueKey('settingsMain-appearance'));
+      await tester.ensureVisible(appearance);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(appearance);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.ensureVisible(find.text('الوضع الداكن'));
       await tester.pump();
       await tester.runAsync(() async {
@@ -223,11 +230,15 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // Elite-settings: language rows live inside المظهر واللغة card.
-      await tester.ensureVisible(find.text('اللغة'));
+      // Language rows live inside the Language button's page.
+      final language = find.byKey(const ValueKey('settingsMain-language'));
+      await tester.ensureVisible(language);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(language);
       await tester.pump();
-      expect(find.text('العربية', skipOffstage: false), findsOneWidget);
-      expect(find.text('English', skipOffstage: false), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('العربية'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
     });
 
     testWidgets('notification toggles exist', (tester) async {
@@ -239,9 +250,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
-      // Elite-settings: rows live inside الإشعارات والتذكيرات card.
-      await tester.ensureVisible(find.text('تفعيل الإشعارات'));
+      // Rows live inside the Notifications button's page.
+      final notifications =
+          find.byKey(const ValueKey('settingsMain-notifications'));
+      await tester.ensureVisible(notifications);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(notifications);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('تفعيل الإشعارات'), findsOneWidget);
       expect(find.text('تذكير الأوردرات اليومي'), findsOneWidget);
     });

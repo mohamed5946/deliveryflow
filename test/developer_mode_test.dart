@@ -149,15 +149,24 @@ void main() {
     testWidgets('wrong password: error, restart, stays locked',
         (tester) async {
       await pumpProfile(tester);
-      await tester.ensureVisible(find.text('نسخة المطور'));
-      // Let the group card's first-entry stagger finish so the row
-      // is at its final position when tapped.
+      // Main page: only the Developer Mode button; its page holds
+      // the gate row.
+      final mainButton = find.byKey(const ValueKey('settingsMain-developerMode'));
+      await tester.ensureVisible(mainButton);
       await tester.pump(const Duration(seconds: 1));
-      // Elite-settings: the developer row sits inside الدعم
-      // والتشخيص and opens the gate dialog directly.
-      await tester.tap(find.text('نسخة المطور'));
+      await tester.tap(mainButton);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(SettingsDetailPage), findsOneWidget);
+      final gateRow = find.descendant(
+        of: find.byType(SettingsDetailPage),
+        matching: find.byType(SettingsInnerCard),
+      );
+      await tester.ensureVisible(gateRow.last);
+      await tester.pump();
+      await tester.tap(gateRow.last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('تفعيل نسخة المطور'), findsOneWidget);
       // v27.23: glassy OTP dialog — auto-submits on 4 digits, spins,
       // then shows the error and restarts from the beginning.
@@ -186,7 +195,15 @@ void main() {
       final s = db.settings..developerModeUnlocked = true;
       await tester.runAsync(() => db.saveSettings(s));
       await pumpProfile(tester);
-      // Elite-settings: gated tools live inside الدعم والتشخيص.
+      // Gated tools live inside the Developer Mode page, never on
+      // the settings main page.
+      expect(find.text('اختبار إشعار فوري'), findsNothing);
+      final mainButton = find.byKey(const ValueKey('settingsMain-developerMode'));
+      await tester.ensureVisible(mainButton);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(mainButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.ensureVisible(find.text('اختبار إشعار فوري'));
       await tester.pump();
       expect(find.text('اختبار إشعار فوري'), findsOneWidget);

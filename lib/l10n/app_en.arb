@@ -637,6 +637,7 @@
   "settingsGroupSecurityPrivacy": "Security & privacy",
   "settingsGroupDataSync": "Data & sync",
   "settingsGroupSupportDiagnostics": "Support & diagnostics",
+  "appSection": "Application",
   "cloudAccountLabel": "Cloud account",
   "managementLabel": "Management",
   "religiousReminders": "Religious reminders",

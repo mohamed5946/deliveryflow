@@ -16,9 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive/hive.dart';
 
-/// Elite-settings trial: the profile menu is exactly seven floating
-/// group cards with their items inside, no duplicated entries, and
-/// religious-reminder controls wired to the persisted model.
+/// Elite-settings trial settings MAIN page: profile fixed at the
+/// top, only the main setting buttons on the main page, related
+/// buttons grouped inside seven large outer cards with the group
+/// name above them, and every inner setting inside its own
+/// button's page (weekly goals in Application, salary internals in
+/// Salary). No inner controls and no duplicated entries on main.
 const groupTitles = [
   'الحساب والشغل',
   'التوصيل والموقع',
@@ -93,6 +96,26 @@ Future<void> _pumpProfile(
   await tester.pump(const Duration(milliseconds: 600));
 }
 
+Future<void> _back(WidgetTester tester) async {
+  // pageBack() looks for the English 'Back' tooltip; the Arabic
+  // locale localizes it, so tap the BackButton widget itself.
+  expect(find.byType(BackButton), findsOneWidget);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byType(BackButton), warnIfMissed: false);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> _openMain(WidgetTester tester, String id) async {
+  final button = find.byKey(ValueKey('settingsMain-$id'));
+  await tester.ensureVisible(button);
+  await tester.pump();
+  await tester.tap(button);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
 void main() {
   setUpAll(() async {
     final loader = FontLoader('Cairo')
@@ -133,7 +156,7 @@ void main() {
         matching: find.byType(SettingsInnerCard),
       );
       expect(innerCards, findsWidgets,
-          reason: 'inner setting cards inside ${groupIds[i]}');
+          reason: 'main buttons inside ${groupIds[i]}');
       final title = find.text(groupTitles[i]);
       expect(title, findsOneWidget, reason: groupTitles[i]);
       expect(
@@ -146,26 +169,22 @@ void main() {
       expect(
         tester.getTopLeft(title).dy,
         lessThan(tester.getTopLeft(innerCards.first).dy),
-        reason: 'group title above inner cards: ${groupTitles[i]}',
+        reason: 'group name above main buttons: ${groupTitles[i]}',
       );
       lastDy = dy;
     }
     expect(find.byType(SettingsGroupCard), findsNWidgets(7));
 
-    // Inventory preserved: representative controls from every old
-    // section are still reachable, inside their group card.
+    // Main-button inventory preserved exactly once, grouped inside
+    // its outer card. Inner settings are NOT on the main page.
     final inside = <String, List<String>>{
-      'accountWork': ['حساب السحابة', 'تفضيلات العمل', 'المرتب'],
-      'deliveryLocation': ['الملاحة التلقائية'],
-      'notificationsReminders': [
-        'تفعيل الإشعارات',
-        'تذكير الأوردرات اليومي',
-        'التذكيرات الدينية',
-      ],
-      'appearanceLanguage': ['المظهر', 'اختار الثيم', 'اللغة', 'صيغة الوقت'],
+      'accountWork': ['حساب السحابة', 'التطبيق', 'المرتب'],
+      'deliveryLocation': ['الملاحة التلقائية', 'موقع المارت'],
+      'notificationsReminders': ['الإشعارات'],
+      'appearanceLanguage': ['المظهر', 'اللغة', 'صيغة الوقت'],
       'securityPrivacy': ['قفل التطبيق بالبصمة', 'الخصوصية'],
-      'dataSync': ['التحديثات'],
-      'supportDiagnostics': ['عن DeliveryFlow', 'نسخة المطور', 'اتصل بنا'],
+      'dataSync': ['إدارة البيانات', 'التحديثات'],
+      'supportDiagnostics': ['عن DeliveryFlow', 'نسخة المطور'],
     };
     inside.forEach((id, labels) {
       final card = find.byKey(ValueKey('settingsGroup-$id'));
@@ -177,6 +196,131 @@ void main() {
         );
       }
     });
+    // No inner controls on the main page: no switches at all, and
+    // none of the inner labels/values that live in detail pages.
+    expect(find.byType(Switch), findsNothing);
+    for (final inner in [
+      'تفضيلات العمل',
+      'هدف الأوردرات الأسبوعي',
+      'هدف الساعات الأسبوعي',
+      'الراحة الافتراضية (بالدقائق)',
+      'سعر الأوردر (جنيه)',
+      'الثابت اليومي (جنيه)',
+      'تسعير بالأوردر',
+      'بونص المسافة',
+      'تفعيل الإشعارات',
+      'التذكيرات الدينية',
+      'اختار الثيم',
+      'حسب النظام',
+      'العربية',
+      'English',
+      'تصدير السجلات (CSV)',
+      'مسح جميع البيانات',
+      'اتصل بنا',
+      '01557887719',
+      'ma4670156@gmail.com',
+    ]) {
+      expect(find.text(inner), findsNothing, reason: 'inner on main: $inner');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Application page holds weekly goals, Salary holds internals',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await _pumpProfile(tester, db);
+
+    await _openMain(tester, 'application');
+    expect(find.byType(SettingsDetailPage), findsOneWidget);
+    for (final label in [
+      'تفضيلات العمل',
+      'هدف الأوردرات الأسبوعي',
+      'هدف الساعات الأسبوعي',
+      'الراحة الافتراضية (بالدقائق)',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    // Salary internals are not inside Application.
+    expect(find.text('سعر الأوردر (جنيه)'), findsNothing);
+    await _back(tester);
+
+    await _openMain(tester, 'salary');
+    expect(find.byType(SettingsDetailPage), findsOneWidget);
+    for (final label in [
+      'تسعير بالأوردر',
+      'سعر الأوردر (جنيه)',
+      'الثابت اليومي (جنيه)',
+      'بونص المسافة',
+      'بونص ثابت لكل أوردر',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    // Weekly goals are not inside Salary.
+    expect(find.text('هدف الأوردرات الأسبوعي'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone Arabic: Application and Salary page goldens',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(
+        () => db.saveSettings(db.settings..displayName = 'Mohamed El Sayed'));
+    await _pumpProfile(tester, db, theme: AppTheme.dark());
+    await _openMain(tester, 'application');
+    await tester.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(SettingsDetailPage),
+      matchesGoldenFile('goldens/settings_application_ar_dark_phone.png'),
+    );
+    await _back(tester);
+    await _openMain(tester, 'salary');
+    await tester.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(SettingsDetailPage),
+      matchesGoldenFile('goldens/settings_salary_ar_dark_phone.png'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every detail button opens its own inner settings',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await _pumpProfile(tester, db);
+
+    final pages = <String, List<String>>{
+      'notifications': ['تفعيل الإشعارات', 'التذكيرات الدينية'],
+      'appearance': ['حسب النظام', 'اختار الثيم'],
+      'language': ['العربية', 'English'],
+      'timeFormat': ['حسب الجهاز', '24 ساعة', '12 ساعة'],
+      'appLock': ['قفل التطبيق بالبصمة'],
+      'privacy': ['الخصوصية'],
+      'dataManagement': [
+        'تصدير السجلات (CSV)',
+        'نسخ احتياطي للبيانات',
+        'السجلات المخزنة',
+        'مسح جميع البيانات',
+      ],
+      'about': ['اتصل بنا', '01557887719', 'ma4670156@gmail.com'],
+      'developerMode': ['نسخة المطور'],
+    };
+    for (final entry in pages.entries) {
+      await _openMain(tester, entry.key);
+      expect(find.byType(SettingsDetailPage), findsOneWidget,
+          reason: entry.key);
+      for (final label in entry.value) {
+        expect(find.text(label), findsWidgets,
+            reason: '$label inside ${entry.key}');
+      }
+      await _back(tester);
+      expect(find.byType(SettingsDetailPage), findsNothing,
+          reason: 'back from ${entry.key}');
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -188,7 +332,6 @@ void main() {
 
     // Removed duplicates stay removed.
     for (final gone in [
-      'التطبيق', // quick-links section
       'مساعدة ودعم', // help sheet (duplicated About)
       'التقارير والإحصائيات', // bottom-nav tab already
       'وقت الإشعار', // second daily-reminder time row
@@ -200,15 +343,20 @@ void main() {
     // Canonical entries appear exactly once.
     for (final once in [
       'حساب السحابة',
-      'التحديثات',
-      'نسخة المطور',
-      'عن DeliveryFlow',
+      'التطبيق',
+      'المرتب',
+      'الملاحة التلقائية',
+      'موقع المارت',
+      'الإشعارات',
+      'المظهر',
+      'اللغة',
+      'صيغة الوقت',
       'قفل التطبيق بالبصمة',
-      'تفعيل الإشعارات',
-      'تذكير الأوردرات اليومي',
-      'التذكيرات الدينية',
-      '01557887719',
-      'ma4670156@gmail.com',
+      'الخصوصية',
+      'إدارة البيانات',
+      'التحديثات',
+      'عن DeliveryFlow',
+      'نسخة المطور',
     ]) {
       expect(find.text(once), findsOneWidget, reason: once);
     }
@@ -249,8 +397,10 @@ void main() {
         File('lib/features/cloud/cloud_account_screen.dart').readAsStringSync();
     expect(cloud, isNot(contains("push('/management')")));
     expect(cloud, isNot(contains('Open Management')));
-    // No detail pages / sheets duplicating group contents.
-    expect(profile, isNot(contains('_ProfileDetailPage')));
+    // Inner settings live in detail pages, never duplicated as
+    // sheets; the trial invite entry is preserved exactly once.
+    expect(profile, contains('class SettingsDetailPage'));
+    expect('EliteTrialInviteButton()'.allMatches(profile).length, 1);
     expect(profile, isNot(contains('_showNotificationsSheet')));
     expect(profile, isNot(contains('_showHelpSheet')));
     expect(profile, isNot(contains('TabReplayScope')));
@@ -269,7 +419,7 @@ void main() {
     expect(find.text('UPDATES PAGE'), findsOneWidget);
   });
 
-  testWidgets('phone Arabic RTL: inner cards, full labels, golden',
+  testWidgets('phone Arabic RTL: main buttons only, golden',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -283,13 +433,7 @@ void main() {
       find.descendant(of: account, matching: find.byType(SettingsInnerCard)),
       findsWidgets,
     );
-    for (final label in [
-      'هدف الأوردرات الأسبوعي',
-      'هدف الساعات الأسبوعي',
-      'الراحة الافتراضية (بالدقائق)',
-      'سعر الأوردر (جنيه)',
-      'الثابت اليومي (جنيه)',
-    ]) {
+    for (final label in ['حساب السحابة', 'التطبيق', 'المرتب']) {
       final finder = find.text(label);
       expect(finder, findsOneWidget, reason: label);
       final text = tester.widget<Text>(finder);
@@ -306,14 +450,14 @@ void main() {
     await tester.drag(
         find.byType(SingleChildScrollView), const Offset(0, -1500));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('المظهر واللغة'), findsOneWidget);
+    expect(find.text('الدعم والتشخيص'), findsOneWidget);
     await expectLater(
       find.byType(ProfileScreen),
-      matchesGoldenFile('goldens/settings_notifications_ar_dark_phone.png'),
+      matchesGoldenFile('goldens/settings_groups_ar_dark_phone_bottom.png'),
     );
   });
 
-  testWidgets('phone English: grouped inner cards and golden', (tester) async {
+  testWidgets('phone English: grouped main buttons and golden', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -323,9 +467,11 @@ void main() {
     await _pumpProfile(tester, db, locale: const Locale('en'));
 
     expect(find.text('Account & work'), findsOneWidget);
-    expect(find.text('Weekly order goal'), findsOneWidget);
-    expect(find.text('Default break (minutes)'), findsOneWidget);
-    final label = tester.widget<Text>(find.text('Default break (minutes)'));
+    expect(find.text('Application'), findsOneWidget);
+    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Weekly order goal'), findsNothing);
+    expect(find.text('Default break (minutes)'), findsNothing);
+    final label = tester.widget<Text>(find.text('Application'));
     expect(label.softWrap, isTrue);
     expect(label.overflow, isNot(TextOverflow.ellipsis));
     expect(tester.takeException(), isNull);
@@ -377,6 +523,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await _pumpProfile(tester, db);
+    await _openMain(tester, 'notifications');
+    expect(find.byType(SettingsDetailPage), findsOneWidget);
 
     // Off by default: sub-controls hidden.
     expect(db.settings.religiousRemindersEnabled, isFalse);

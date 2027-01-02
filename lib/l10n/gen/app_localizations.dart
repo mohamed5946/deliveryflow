@@ -3389,6 +3389,12 @@ abstract class AppLocalizations {
   /// **'Support & diagnostics'**
   String get settingsGroupSupportDiagnostics;
 
+  /// No description provided for @appSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Application'**
+  String get appSection;
+
   /// No description provided for @cloudAccountLabel.
   ///
   /// In en, this message translates to:

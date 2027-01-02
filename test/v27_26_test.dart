@@ -191,7 +191,7 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    testWidgets('seven group cards hold their controls inline', (tester) async {
+    testWidgets('seven group cards hold only main buttons', (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -207,9 +207,13 @@ void main() {
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
-      // Controls are inside the cards, not behind detail pages.
-      expect(find.text('الوضع الداكن'), findsOneWidget);
-      expect(find.text('الوضع الفاتح'), findsOneWidget);
+      // Main buttons are inside the cards; inner controls are not
+      // on the main page (they live in each button's page).
+      expect(find.text('المظهر'), findsOneWidget);
+      expect(find.text('التطبيق'), findsOneWidget);
+      expect(find.text('المرتب'), findsOneWidget);
+      expect(find.text('الوضع الداكن'), findsNothing);
+      expect(find.text('الوضع الفاتح'), findsNothing);
       expect(find.text('قفل التطبيق بالبصمة'), findsOneWidget);
       // Removed duplicate entries.
       expect(find.text('مساعدة ودعم'), findsNothing);
@@ -222,6 +226,14 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
+      // Theme controls live inside the Appearance button's page.
+      final appearance =
+          find.byKey(const ValueKey('settingsMain-appearance'));
+      await tester.ensureVisible(appearance);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(appearance);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('اختار الثيم'), findsOneWidget);
       await tester.ensureVisible(find.text('الوضع الداكن'));
       await tester.pump();
@@ -235,18 +247,38 @@ void main() {
       expect(db.settings.themeMode, 2);
     });
 
-    testWidgets('language and notification rows are in their groups',
+    testWidgets('language and notification rows are in their pages',
         (tester) async {
       tester.view.physicalSize = const Size(800, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
-      expect(find.text('العربية', skipOffstage: false), findsOneWidget);
-      expect(find.text('English', skipOffstage: false), findsOneWidget);
+      // Not on the main page.
+      expect(find.text('العربية', skipOffstage: false), findsNothing);
+      expect(find.text('تفعيل الإشعارات'), findsNothing);
+      // App lock button in الأمان والخصوصية, present once.
+      expect(find.text('قفل التطبيق بالبصمة'), findsOneWidget);
+      final language = find.byKey(const ValueKey('settingsMain-language'));
+      await tester.ensureVisible(language);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(language);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('العربية'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      final notifications =
+          find.byKey(const ValueKey('settingsMain-notifications'));
+      await tester.ensureVisible(notifications);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(notifications);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('تفعيل الإشعارات'), findsOneWidget);
       expect(find.text('تذكير الأوردرات اليومي'), findsOneWidget);
-      // App lock moved to الأمان والخصوصية, still present once.
-      expect(find.text('قفل التطبيق بالبصمة'), findsOneWidget);
     });
 
     testWidgets('about rows: contact stays one line, no stacking',
@@ -255,8 +287,12 @@ void main() {
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
-      await tester.ensureVisible(find.text('عن DeliveryFlow'));
+      final about = find.byKey(const ValueKey('settingsMain-about'));
+      await tester.ensureVisible(about);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(about);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
       expect(tester.takeException(), isNull);
       expect(find.text('mohamed5946.github.io/portfolio'), findsOneWidget);
       expect(find.text('ma4670156@gmail.com'), findsOneWidget);
@@ -267,7 +303,7 @@ void main() {
       }
     });
 
-    test('group wiring: seven groups, no detail pages or sheets', () {
+    test('group wiring: seven groups, detail pages, no sheets', () {
       final profile =
           File('lib/features/profile/profile_screen.dart').readAsStringSync();
       for (final id in [
