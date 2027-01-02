@@ -163,12 +163,18 @@ class UserSettings extends HiveObject {
   // bonuses, day totals); default false. v27.41: the DISTANCE bonus
   // is NOT gated by this setting — completed, returned and cancelled
   // orders always earn it alike (see buildWeeklyReport).
-  // --- Religious reminders (elite-settings trial) ---
+  // --- Religious reminders: ALWAYS ON, cannot be turned off ---
   // Additive fields 57-62: old rows read the defaults below, so no
   // migration. They mirror ReligiousReminderSettings
   // (lib/features/reminders/religious_reminders.dart); the content
-  // type is stored as the enum index (4 = all, the model default)
-  // and the pause deadline as epoch millis (0 = not paused).
+  // type is stored as the enum index (4 = all, the model default).
+  // Field 57 (enabled) and field 62 (pause deadline) are kept only
+  // for schema compatibility with old rows/backups: every read,
+  // write and consumer normalizes them to enabled / not paused
+  // (see normalizeReligiousRemindersAlwaysOn), so a stored
+  // off/paused value from an older build can never silence them.
+  // Only the interval (30/60/120), content, sound and vibration
+  // are user choices.
   @HiveField(57)
   bool religiousRemindersEnabled;
   @HiveField(58)
@@ -188,6 +194,27 @@ class UserSettings extends HiveObject {
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
+
+  /// The only religious-reminder intervals the user can pick.
+  /// Anything else stored by an older build (notably 0, the old
+  /// "off" interval) resolves to the 60-minute default — there is
+  /// no off interval anymore.
+  static int effectiveReligiousIntervalMinutes(int minutes) =>
+      (minutes == 30 || minutes == 60 || minutes == 120) ? minutes : 60;
+
+  int get effectiveReligiousReminderIntervalMinutes =>
+      effectiveReligiousIntervalMinutes(religiousReminderIntervalMinutes);
+
+  /// Always-on invariant, applied at every settings write/read
+  /// seam: religious reminders are enabled, never paused, and on
+  /// a real interval. Mutates in place and returns this.
+  UserSettings normalizeReligiousRemindersAlwaysOn() {
+    religiousRemindersEnabled = true;
+    religiousReminderIntervalMinutes =
+        effectiveReligiousReminderIntervalMinutes;
+    religiousReminderPausedUntilMillis = 0;
+    return this;
+  }
 
   /// The editable tiers in display order (tier 1, 2, 3). The pure
   /// resolver is order-agnostic, so edited thresholds never need
@@ -498,7 +525,7 @@ class UserSettings extends HiveObject {
     this.perOrderPricingEnabled = false,
     String? orderPricePeriodsJson,
     this.countReturnedAsNormal = false,
-    this.religiousRemindersEnabled = false,
+    this.religiousRemindersEnabled = true,
     this.religiousReminderIntervalMinutes = 60,
     this.religiousReminderContentType = 4,
     this.religiousReminderSound = false,
@@ -570,13 +597,15 @@ class UserSettings extends HiveObject {
         'perOrderPricingEnabled': perOrderPricingEnabled,
         'orderPricePeriodsJson': orderPricePeriodsJson,
         'countReturnedAsNormal': countReturnedAsNormal,
-        'religiousRemindersEnabled': religiousRemindersEnabled,
-        'religiousReminderIntervalMinutes': religiousReminderIntervalMinutes,
+        // Always on: never serialize an off/paused state, even if
+        // a caller set the legacy fields directly.
+        'religiousRemindersEnabled': true,
+        'religiousReminderIntervalMinutes':
+            effectiveReligiousReminderIntervalMinutes,
         'religiousReminderContentType': religiousReminderContentType,
         'religiousReminderSound': religiousReminderSound,
         'religiousReminderVibration': religiousReminderVibration,
-        'religiousReminderPausedUntilMillis':
-            religiousReminderPausedUntilMillis,
+        'religiousReminderPausedUntilMillis': 0,
         'religiousReminderLastShownId': religiousReminderLastShownId,
         'religiousReminderLastShownAtMillis':
             religiousReminderLastShownAtMillis,
@@ -666,18 +695,18 @@ class UserSettings extends HiveObject {
         orderPricePeriodsJson: (json['orderPricePeriodsJson'] as String?) ?? '',
         countReturnedAsNormal:
             (json['countReturnedAsNormal'] as bool?) ?? false,
-        religiousRemindersEnabled:
-            (json['religiousRemindersEnabled'] as bool?) ?? false,
-        religiousReminderIntervalMinutes:
-            (json['religiousReminderIntervalMinutes'] as num?)?.toInt() ?? 60,
+        // Always on: a backup's stored off value is ignored.
+        religiousRemindersEnabled: true,
+        religiousReminderIntervalMinutes: effectiveReligiousIntervalMinutes(
+            (json['religiousReminderIntervalMinutes'] as num?)?.toInt() ?? 60),
         religiousReminderContentType:
             (json['religiousReminderContentType'] as num?)?.toInt() ?? 4,
         religiousReminderSound:
             (json['religiousReminderSound'] as bool?) ?? false,
         religiousReminderVibration:
             (json['religiousReminderVibration'] as bool?) ?? false,
-        religiousReminderPausedUntilMillis:
-            (json['religiousReminderPausedUntilMillis'] as num?)?.toInt() ?? 0,
+        // Always on: a stored pause deadline is ignored.
+        religiousReminderPausedUntilMillis: 0,
         religiousReminderLastShownId:
             (json['religiousReminderLastShownId'] as String?) ?? '',
         religiousReminderLastShownAtMillis:
@@ -753,12 +782,16 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       perOrderPricingEnabled: (fields[54] as bool?) ?? false,
       orderPricePeriodsJson: (fields[55] as String?) ?? '',
       countReturnedAsNormal: (fields[56] as bool?) ?? false,
-      religiousRemindersEnabled: (fields[57] as bool?) ?? false,
-      religiousReminderIntervalMinutes: (fields[58] as int?) ?? 60,
+      // Always on: old rows stored off / interval 0 / paused;
+      // they read back enabled on a real interval, never paused.
+      religiousRemindersEnabled: true,
+      religiousReminderIntervalMinutes:
+          UserSettings.effectiveReligiousIntervalMinutes(
+              (fields[58] as int?) ?? 60),
       religiousReminderContentType: (fields[59] as int?) ?? 4,
       religiousReminderSound: (fields[60] as bool?) ?? false,
       religiousReminderVibration: (fields[61] as bool?) ?? false,
-      religiousReminderPausedUntilMillis: (fields[62] as int?) ?? 0,
+      religiousReminderPausedUntilMillis: 0,
       religiousReminderLastShownId: (fields[63] as String?) ?? '',
       religiousReminderLastShownAtMillis: (fields[64] as int?) ?? 0,
     );
@@ -881,9 +914,9 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(56)
       ..write(obj.countReturnedAsNormal)
       ..writeByte(57)
-      ..write(obj.religiousRemindersEnabled)
+      ..write(true) // always on — never persist an off state
       ..writeByte(58)
-      ..write(obj.religiousReminderIntervalMinutes)
+      ..write(obj.effectiveReligiousReminderIntervalMinutes)
       ..writeByte(59)
       ..write(obj.religiousReminderContentType)
       ..writeByte(60)
@@ -891,7 +924,7 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(61)
       ..write(obj.religiousReminderVibration)
       ..writeByte(62)
-      ..write(obj.religiousReminderPausedUntilMillis)
+      ..write(0) // never persist a pause — always on
       ..writeByte(63)
       ..write(obj.religiousReminderLastShownId)
       ..writeByte(64)

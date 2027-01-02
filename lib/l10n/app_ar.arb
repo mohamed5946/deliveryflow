@@ -586,7 +586,7 @@
   "cloudAccountLabel": "حساب السحابة",
   "managementLabel": "الإدارة",
   "religiousReminders": "التذكيرات الدينية",
-  "religiousRemindersDesc": "تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.",
+  "religiousRemindersDesc": "دائمًا مفعّلة ومش بتتقفل. تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.",
   "religiousReminderInterval": "كل قد إيه؟",
   "religiousReminderEvery30": "كل 30 دقيقة",
   "religiousReminderEvery60": "كل ساعة",
@@ -599,14 +599,7 @@
   "religiousContentAll": "الكل",
   "religiousReminderSound": "الصوت",
   "religiousReminderVibration": "الاهتزاز",
-  "religiousReminderPause": "إيقاف مؤقت",
-  "religiousReminderPause1h": "إيقاف ساعة",
-  "religiousReminderPauseToday": "إيقاف لآخر اليوم",
-  "religiousReminderPaused": "التذكيرات الدينية متوقفة مؤقتًا",
-  "religiousReminderOff": "إيقاف",
-  "religiousReminderPauseShift": "إيقاف لنهاية الشيفت",
   "religiousReminderDetailTitle": "تذكير",
-  "religiousReminderResume": "استئناف التذكيرات",
   "@updateDownloading": {
     "placeholders": {
       "percent": {

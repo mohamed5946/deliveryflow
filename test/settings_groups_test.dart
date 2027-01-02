@@ -517,7 +517,9 @@ void main() {
     expect(find.text('خرائط جوجل'), findsOneWidget);
   });
 
-  testWidgets('religious reminder controls persist every choice',
+  testWidgets(
+      'religious reminders always on: disabled ON master, interval/'
+      'content/sound/vibration persist, no pause or off controls',
       (tester) async {
     tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1.0;
@@ -526,9 +528,28 @@ void main() {
     await _openMain(tester, 'notifications');
     expect(find.byType(SettingsDetailPage), findsOneWidget);
 
-    // Off by default: sub-controls hidden.
-    expect(db.settings.religiousRemindersEnabled, isFalse);
-    expect(find.byKey(const ValueKey('religiousInterval-30')), findsNothing);
+    // Always on by default: sub-controls are visible immediately,
+    // the master switch is ON and disabled (cannot turn off).
+    expect(db.settings.religiousRemindersEnabled, isTrue);
+    final master = find.byKey(const ValueKey('religiousAlwaysOnToggle'));
+    expect(master, findsOneWidget);
+    final masterSwitch = tester.widget<Switch>(
+        find.descendant(of: master, matching: find.byType(Switch)));
+    expect(masterSwitch.value, isTrue);
+    expect(masterSwitch.onChanged, isNull);
+    expect(find.byKey(const ValueKey('religiousInterval-30')), findsOneWidget);
+    expect(find.byKey(const ValueKey('religiousInterval-0')), findsNothing);
+    expect(find.text('كل قد إيه؟'), findsOneWidget);
+    expect(find.text('نوع التذكير'), findsOneWidget);
+    for (final gone in [
+      'إيقاف مؤقت',
+      'إيقاف ساعة',
+      'إيقاف لآخر اليوم',
+      'إيقاف لنهاية الشيفت',
+      'استئناف التذكيرات',
+    ]) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
 
     // Settings writes go through Hive (real async): tap inside
     // runAsync and pump until the stored value lands (same pattern
@@ -548,17 +569,6 @@ void main() {
       });
       await tester.pump();
     }
-
-    // Enable (iOS-style adaptive switch).
-    final toggle = find.byKey(const ValueKey('religiousEnabledToggle'));
-    final switchFinder =
-        find.descendant(of: toggle, matching: find.byType(Switch));
-    expect(switchFinder, findsOneWidget);
-    await tapAndWait(switchFinder, () => db.settings.religiousRemindersEnabled);
-    expect(db.settings.religiousRemindersEnabled, isTrue);
-    expect(find.byKey(const ValueKey('religiousInterval-30')), findsOneWidget);
-    expect(find.text('كل قد إيه؟'), findsOneWidget);
-    expect(find.text('نوع التذكير'), findsOneWidget);
 
     // Interval + content type.
     await tapAndWait(find.byKey(const ValueKey('religiousInterval-30')),
@@ -582,24 +592,9 @@ void main() {
         () => db.settings.religiousReminderVibration);
     expect(db.settings.religiousReminderVibration, isTrue);
 
-    // Pause for an hour, then resume.
-    await tapAndWait(find.text('إيقاف ساعة'),
-        () => db.settings.religiousReminderPausedUntilMillis > 0);
-    final pausedUntil = db.settings.religiousReminderPausedUntilMillis;
-    expect(pausedUntil, greaterThan(DateTime.now().millisecondsSinceEpoch));
-    expect(find.text('التذكيرات الدينية متوقفة مؤقتًا'), findsOneWidget);
-    await tapAndWait(find.text('استئناف التذكيرات'),
-        () => db.settings.religiousReminderPausedUntilMillis == 0);
+    // Still always on, never paused, after every choice.
+    expect(db.settings.religiousRemindersEnabled, isTrue);
     expect(db.settings.religiousReminderPausedUntilMillis, 0);
-    expect(find.text('إيقاف لآخر اليوم'), findsOneWidget);
-
-    // Pause until end of day lands today at 23:59.
-    await tapAndWait(find.text('إيقاف لآخر اليوم'),
-        () => db.settings.religiousReminderPausedUntilMillis > 0);
-    final endOfDay = DateTime.fromMillisecondsSinceEpoch(
-        db.settings.religiousReminderPausedUntilMillis);
-    expect(endOfDay.hour, 23);
-    expect(endOfDay.day, DateTime.now().day);
   });
 
   test('religious settings survive JSON round-trip (settings store)', () {
@@ -617,10 +612,11 @@ void main() {
     expect(back.religiousReminderContentType, ReminderContentType.hadith.index);
     expect(back.religiousReminderSound, isTrue);
     expect(back.religiousReminderVibration, isTrue);
-    expect(back.religiousReminderPausedUntilMillis, 123456789);
-    // Old backups without the fields read the model defaults.
+    // Always on: a stored pause deadline never survives a round-trip.
+    expect(back.religiousReminderPausedUntilMillis, 0);
+    // Old backups without the fields read the always-on defaults.
     final old = UserSettings.fromJson(const {});
-    expect(old.religiousRemindersEnabled, isFalse);
+    expect(old.religiousRemindersEnabled, isTrue);
     expect(old.religiousReminderIntervalMinutes, 60);
     expect(old.religiousReminderContentType, ReminderContentType.all.index);
   });

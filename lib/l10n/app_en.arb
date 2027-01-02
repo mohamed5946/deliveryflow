@@ -641,7 +641,7 @@
   "cloudAccountLabel": "Cloud account",
   "managementLabel": "Management",
   "religiousReminders": "Religious reminders",
-  "religiousRemindersDesc": "A gentle reminder during your shift; never while on an order or navigating.",
+  "religiousRemindersDesc": "Always on — cannot be turned off. A gentle reminder during your shift; never while on an order or navigating.",
   "religiousReminderInterval": "How often?",
   "religiousReminderEvery30": "Every 30 minutes",
   "religiousReminderEvery60": "Every hour",
@@ -654,14 +654,7 @@
   "religiousContentAll": "All",
   "religiousReminderSound": "Sound",
   "religiousReminderVibration": "Vibration",
-  "religiousReminderPause": "Pause",
-  "religiousReminderPause1h": "Pause for 1 hour",
-  "religiousReminderPauseToday": "Pause until end of day",
-  "religiousReminderPaused": "Religious reminders are paused",
-  "religiousReminderOff": "Off",
-  "religiousReminderPauseShift": "Pause until end of shift",
   "religiousReminderDetailTitle": "Reminder",
-  "religiousReminderResume": "Resume reminders",
   "@updateDownloading": {
     "placeholders": {
       "percent": {

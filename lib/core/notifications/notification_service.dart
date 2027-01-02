@@ -379,7 +379,7 @@ class NotificationService {
       await _plugin.cancel(_religiousBase + i);
     }
     _log?.info(AppLogCategory.notifications,
-        'Religious reminders cancelled (deferred/off)');
+        'Religious reminders cancelled (deferred during order)');
   }
 
   Future<void> cancelAll() => _plugin.cancelAll();
@@ -645,12 +645,17 @@ class NotificationService {
     DailySchedule? Function(String dateKey)? scheduleForDate,
   }) async {
     await cancelAll();
+    // The master notifications switch gates the ordinary reminders
+    // only. Religious reminders are always on and cannot be turned
+    // off, so they are scheduled even when the master switch is
+    // off (the OS notification permission still applies, as with
+    // every notification).
     if (!settings.notificationsEnabled) {
       _log?.info(
         AppLogCategory.notifications,
-        'rescheduleAll skipped: notifications disabled — 0 scheduled',
+        'rescheduleAll: notifications disabled — ordinary reminders '
+        'skipped, always-on religious reminders still scheduled',
       );
-      return;
     }
 
     final strings = _LocalizedStrings(settings.languageCode);
@@ -693,7 +698,7 @@ class NotificationService {
     var scheduled = 0;
 
     // Daily order reminder (repeats daily at fixed time).
-    if (settings.dailyReminderEnabled) {
+    if (settings.notificationsEnabled && settings.dailyReminderEnabled) {
       await _scheduleDaily(
         id: _dailyBase,
         when: _nextDaily(
@@ -707,7 +712,7 @@ class NotificationService {
 
     // Follow-up reminders for the next 14 days, skipped when a record
     // already exists or the day is a day off.
-    if (settings.followUpReminderEnabled) {
+    if (settings.notificationsEnabled && settings.followUpReminderEnabled) {
       final now = DateTime.now();
       for (var i = 0; i < 14; i++) {
         final day = WeekCalendar.addDays(now, i);
@@ -740,7 +745,9 @@ class NotificationService {
     // 23:55 reminder (see shiftEndReminderTimes). Scheduled for the next
     // 14 days like follow-ups; rescheduleAll re-runs on app start, on
     // settings changes and on schedule changes (refreshReminders).
-    if (settings.shiftEndReminderEnabled && scheduleForDate != null) {
+    if (settings.notificationsEnabled &&
+        settings.shiftEndReminderEnabled &&
+        scheduleForDate != null) {
       final tzNow = tz.TZDateTime.now(tz.local);
       final today = DateTime.now();
       for (var i = 0; i < 14; i++) {
@@ -780,21 +787,18 @@ class NotificationService {
 
     // Religious reminders during shift windows (next 14 days).
     // Gentle channel, offline content, rotation without repeats.
-    if (settings.religiousRemindersEnabled &&
-        settings.religiousReminderIntervalMinutes > 0 &&
-        scheduleForDate != null) {
+    // ALWAYS ON: scheduled unconditionally — no master switch, no
+    // stored enabled/paused/interval-0 state and not the ordinary
+    // notifications switch can turn them off. A legacy interval
+    // outside 30/60/120 resolves to 60.
+    if (scheduleForDate != null) {
       final model = ReligiousReminderSettings(
-        enabled: true,
-        intervalMinutes: settings.religiousReminderIntervalMinutes,
+        intervalMinutes: settings.effectiveReligiousReminderIntervalMinutes,
         contentType: ReminderContentType.values[settings
             .religiousReminderContentType
             .clamp(0, ReminderContentType.values.length - 1)],
         sound: settings.religiousReminderSound,
         vibration: settings.religiousReminderVibration,
-        pausedUntil: settings.religiousReminderPausedUntilMillis > 0
-            ? DateTime.fromMillisecondsSinceEpoch(
-                settings.religiousReminderPausedUntilMillis)
-            : null,
         lastShownId: settings.religiousReminderLastShownId.isEmpty
             ? null
             : settings.religiousReminderLastShownId,
@@ -839,11 +843,12 @@ class NotificationService {
       _log?.info(
           AppLogCategory.notifications,
           'Religious reminders scheduled: ${planned.length} '
-          'interval=${model.intervalMinutes}m type=${model.contentType.name}');
+          'interval=${model.effectiveIntervalMinutes}m '
+          'type=${model.contentType.name} (always on)');
     }
 
     // Saturday schedule reminder (weekday 6).
-    if (settings.scheduleReminderEnabled) {
+    if (settings.notificationsEnabled && settings.scheduleReminderEnabled) {
       await _zonedScheduleWithFallback(
         id: _scheduleId,
         title: strings.scheduleTitle,
@@ -858,7 +863,7 @@ class NotificationService {
     }
 
     // Saturday report reminder (weekday 6).
-    if (settings.reportReminderEnabled) {
+    if (settings.notificationsEnabled && settings.reportReminderEnabled) {
       await _zonedScheduleWithFallback(
         id: _reportId,
         title: strings.reportTitle,

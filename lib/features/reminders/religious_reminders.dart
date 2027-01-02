@@ -73,49 +73,47 @@ ReminderItem? religiousReminderById(String id) {
   return null;
 }
 
+/// Religious-reminder choices. There is deliberately NO enabled
+/// flag and NO pause here: the reminders are always on and cannot
+/// be turned off or paused. The only user choices are the
+/// interval (30/60/120 minutes), the content type, and whether
+/// they make a sound / vibrate. A legacy stored interval outside
+/// 30/60/120 (notably the old 0 = "off") resolves to 60 through
+/// [effectiveIntervalMinutes], so old data can never silence them.
 class ReligiousReminderSettings {
   const ReligiousReminderSettings({
-    this.enabled = false,
     this.intervalMinutes = 60,
     this.contentType = ReminderContentType.all,
     this.sound = false,
     this.vibration = false,
-    this.pausedUntil,
     this.lastShownId,
     this.lastShownAt,
   });
-  final bool enabled;
-  final int intervalMinutes; // 30, 60, 120; 0 means off
+  final int intervalMinutes; // 30, 60 or 120 (see effective getter)
   final ReminderContentType contentType;
   final bool sound;
   final bool vibration;
-  final DateTime? pausedUntil;
   final String? lastShownId;
   final DateTime? lastShownAt;
 
-  bool get isOn => enabled && intervalMinutes > 0;
-
-  bool isPausedAt(DateTime now) =>
-      pausedUntil != null && now.isBefore(pausedUntil!);
+  int get effectiveIntervalMinutes =>
+      (intervalMinutes == 30 || intervalMinutes == 60 || intervalMinutes == 120)
+          ? intervalMinutes
+          : 60;
 
   ReligiousReminderSettings copyWith({
-    bool? enabled,
     int? intervalMinutes,
     ReminderContentType? contentType,
     bool? sound,
     bool? vibration,
-    DateTime? pausedUntil,
-    bool clearPausedUntil = false,
     String? lastShownId,
     DateTime? lastShownAt,
   }) {
     return ReligiousReminderSettings(
-      enabled: enabled ?? this.enabled,
       intervalMinutes: intervalMinutes ?? this.intervalMinutes,
       contentType: contentType ?? this.contentType,
       sound: sound ?? this.sound,
       vibration: vibration ?? this.vibration,
-      pausedUntil: clearPausedUntil ? null : (pausedUntil ?? this.pausedUntil),
       lastShownId: lastShownId ?? this.lastShownId,
       lastShownAt: lastShownAt ?? this.lastShownAt,
     );
@@ -169,13 +167,16 @@ class ReligiousReminderScheduler {
     required bool shiftActive,
     required bool activeOrderOrNavigation,
   }) {
-    if (!settings.isOn || !shiftActive || activeOrderOrNavigation) {
+    // Always on: only the safety deferral (active order/navigation)
+    // and being outside a shift hold a reminder back — there is no
+    // off or pause state to check.
+    if (!shiftActive || activeOrderOrNavigation) {
       return false;
     }
-    if (settings.isPausedAt(now)) return false;
     final last = settings.lastShownAt;
     if (last == null) return true;
-    return !now.isBefore(last.add(Duration(minutes: settings.intervalMinutes)));
+    return !now.isBefore(
+        last.add(Duration(minutes: settings.effectiveIntervalMinutes)));
   }
 
   ReminderItem? nextItem(ReligiousReminderSettings settings) {
@@ -188,19 +189,18 @@ class ReligiousReminderScheduler {
 
   /// Future due instants inside [windows], rotating content with no
   /// immediate repeat. The first reminder of a shift lands one interval
-  /// after the later of (shift start, last shown, pause end); when the
-  /// driver is already mid-shift and nothing was ever shown, the first
-  /// one is due shortly after [now] so enabling actually sends.
+  /// after the later of (shift start, last shown); when the driver is
+  /// already mid-shift and nothing was ever shown, the first one is
+  /// due shortly after [now] so the always-on reminders actually send.
   List<PlannedReligiousReminder> plan({
     required ReligiousReminderSettings settings,
     required DateTime now,
     required List<ShiftWindow> windows,
     int maxCount = 160,
   }) {
-    if (!settings.isOn) return const [];
     final pool = poolFor(settings);
     if (pool.isEmpty) return const [];
-    final interval = Duration(minutes: settings.intervalMinutes);
+    final interval = Duration(minutes: settings.effectiveIntervalMinutes);
     var cursorId = settings.lastShownId;
     final planned = <PlannedReligiousReminder>[];
     final sorted = [...windows]..sort((a, b) => a.start.compareTo(b.start));
@@ -215,9 +215,6 @@ class ReligiousReminderScheduler {
         final soon = now.add(const Duration(minutes: 2));
         if (soon.isBefore(due)) due = soon;
       }
-      if (settings.pausedUntil != null && due.isBefore(settings.pausedUntil!)) {
-        due = settings.pausedUntil!.add(const Duration(minutes: 1));
-      }
       while (due.isBefore(window.end) && planned.length < maxCount) {
         if (due.isAfter(now)) {
           final idx = pool.indexWhere((i) => i.id == cursorId);
@@ -227,10 +224,6 @@ class ReligiousReminderScheduler {
         }
         previousDue = due;
         due = due.add(interval);
-        if (settings.pausedUntil != null &&
-            due.isBefore(settings.pausedUntil!)) {
-          due = settings.pausedUntil!.add(const Duration(minutes: 1));
-        }
       }
       if (planned.length >= maxCount) break;
     }

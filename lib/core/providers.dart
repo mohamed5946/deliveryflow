@@ -35,12 +35,35 @@ class SettingsNotifier extends StateNotifier<UserSettings> {
   final AppLogService? _log;
 
   Future<void> update(UserSettings Function(UserSettings s) apply) async {
-    final next = apply(state);
+    // Apply on top of the STORED settings, not the in-memory state
+    // copy. The two diverge as soon as any code writes settings
+    // through the database directly (the returned/cancelled
+    // counting toggle re-balances day totals in the service, cloud
+    // sync stamps its fields, ...): applying to the stale state
+    // copy and saving it silently reverted those fields — that is
+    // why "returned/cancelled count as normal" would not stay ON.
+    // The stored row is the single source of truth; state is its
+    // published copy.
+    final next = apply(UserSettings.fromJson(_db.settings.toJson()))
+        .normalizeReligiousRemindersAlwaysOn();
     await _db.saveSettings(next);
     if (!mounted) return;
     // Assign a fresh instance so listeners always rebuild.
     state = UserSettings.fromJson(next.toJson());
     await _reschedule();
+  }
+
+  /// "Returned/cancelled count as normal" toggle. This MUST go
+  /// through the database service (it re-balances every stored day
+  /// total) AND publish the result into [state] — the old profile
+  /// code called the service directly, so the switch kept reading
+  /// the stale state copy (OFF), snapped back, salary surfaces
+  /// watching settingsProvider never saw it ON, and the next
+  /// unrelated settings save overwrote the stored ON back to OFF.
+  Future<void> setCountReturnedAsNormal(bool value) async {
+    await _db.setCountReturnedAsNormal(value);
+    if (!mounted) return;
+    state = UserSettings.fromJson(_db.settings.toJson());
   }
 
   Future<void> _reschedule() async {
@@ -112,8 +135,7 @@ final historyWeeksProvider = FutureProvider<List<String>>((ref) async {
   for (var i = 0; i < 52; i++) {
     final probe = WeekCalendar.addDays(today, -7 * i);
     final r = db.buildWeeklyReport(probe);
-    if (r.recordedDaysCount > 0 ||
-        db.scheduleForWeek(probe) != null) {
+    if (r.recordedDaysCount > 0 || db.scheduleForWeek(probe) != null) {
       keys.add(r.weekStartKey);
     }
   }

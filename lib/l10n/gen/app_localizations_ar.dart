@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1764,7 +1765,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get religiousRemindersDesc =>
-      'تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
+      'دائمًا مفعّلة ومش بتتقفل. تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
 
   @override
   String get religiousReminderInterval => 'كل قد إيه؟';
@@ -1803,28 +1804,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get religiousReminderVibration => 'الاهتزاز';
 
   @override
-  String get religiousReminderPause => 'إيقاف مؤقت';
-
-  @override
-  String get religiousReminderPause1h => 'إيقاف ساعة';
-
-  @override
-  String get religiousReminderPauseToday => 'إيقاف لآخر اليوم';
-
-  @override
-  String get religiousReminderPaused => 'التذكيرات الدينية متوقفة مؤقتًا';
-
-  @override
-  String get religiousReminderOff => 'إيقاف';
-
-  @override
-  String get religiousReminderPauseShift => 'إيقاف لنهاية الشيفت';
-
-  @override
   String get religiousReminderDetailTitle => 'تذكير';
-
-  @override
-  String get religiousReminderResume => 'استئناف التذكيرات';
 
   @override
   String get archiveNotification => 'أرشفة';

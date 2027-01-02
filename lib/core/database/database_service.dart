@@ -176,7 +176,12 @@ class DatabaseService {
   // ------------------------------------------------------------- settings --
   UserSettings get settings => _settings.get('user') ?? UserSettings();
 
-  Future<void> saveSettings(UserSettings s) => _settings.put('user', s);
+  /// Single settings-write seam. Religious reminders are always
+  /// on, so every write through here heals a legacy off / paused /
+  /// interval-0 state before persisting — no caller can store a
+  /// silenced state, whatever fields it set.
+  Future<void> saveSettings(UserSettings s) =>
+      _settings.put('user', s.normalizeReligiousRemindersAlwaysOn());
 
   // ------------------------------------------------------------ schedules --
   /// Saves a schedule; one schedule per week-start (updates in place).

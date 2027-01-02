@@ -1388,16 +1388,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       const SizedBox(height: 4),
       // v27.40: returned/cancelled orders count toward pay like
-      // normal orders — off by default. This MUST go through the
-      // service (it re-balances every stored day total); a plain
-      // settings write would leave the totals stale.
+      // normal orders — off by default. This MUST go through
+      // SettingsNotifier.setCountReturnedAsNormal (service
+      // re-balances every stored day total + state is published);
+      // a plain settings write would leave the totals stale, and
+      // calling the service alone left this switch stuck OFF.
       _toggleRow(
+        key: const ValueKey('countReturnedAsNormalToggle'),
         icon: Icons.undo_rounded,
         label: l10n.countReturnedAsNormal,
         description: l10n.countReturnedAsNormalDesc,
         value: settings.countReturnedAsNormal,
         onChanged: (v) async {
-          await ref.read(databaseServiceProvider).setCountReturnedAsNormal(v);
+          // Through the notifier, NOT the database service
+          // directly: the service re-balances day totals, and the
+          // notifier publishes the new value into settingsProvider
+          // so this switch (and every salary surface) actually
+          // turns ON and stays ON. Calling the service alone left
+          // the switch reading the stale OFF state copy.
+          await notifier.setCountReturnedAsNormal(v);
           ref.read(appLogServiceProvider).info(
                 AppLogCategory.settings,
                 'Count returned/cancelled as normal -> '
@@ -1866,176 +1875,93 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ];
   }
 
-  /// Religious reminders settings, wired to
-  /// [ReligiousReminderSettings] and persisted in UserSettings
-  /// fields 57-62 through the normal settings store. Every control
-  /// writes through immediately; pause/resume set/clear the stored
-  /// deadline the scheduler checks.
+  /// Religious reminders settings: ALWAYS ON, cannot be turned
+  /// off or paused. The master row is a disabled ON switch (status,
+  /// not a control); the only choices are interval (30/60/120 —
+  /// no off interval), content type, sound and vibration. Choices
+  /// persist in UserSettings fields 58-61 through the normal
+  /// settings store; the legacy enabled/pause fields are written
+  /// healed (enabled, never paused) on every save.
   List<Widget> _religiousReminderRows(
       AppLocalizations l10n, UserSettings settings, SettingsNotifier notifier) {
     final model = ReligiousReminderSettings(
-      enabled: settings.religiousRemindersEnabled,
-      intervalMinutes: settings.religiousReminderIntervalMinutes,
+      intervalMinutes: settings.effectiveReligiousReminderIntervalMinutes,
       contentType: ReminderContentType.values[settings
           .religiousReminderContentType
           .clamp(0, ReminderContentType.values.length - 1)],
       sound: settings.religiousReminderSound,
       vibration: settings.religiousReminderVibration,
-      pausedUntil: settings.religiousReminderPausedUntilMillis > 0
-          ? DateTime.fromMillisecondsSinceEpoch(
-              settings.religiousReminderPausedUntilMillis)
-          : null,
     );
-    final paused = model.isPausedAt(DateTime.now());
     Future<void> save(ReligiousReminderSettings next) async {
       await notifier.update((s) => s
-        ..religiousRemindersEnabled = next.enabled
-        ..religiousReminderIntervalMinutes = next.intervalMinutes
+        ..religiousRemindersEnabled = true
+        ..religiousReminderIntervalMinutes = next.effectiveIntervalMinutes
         ..religiousReminderContentType = next.contentType.index
         ..religiousReminderSound = next.sound
         ..religiousReminderVibration = next.vibration
-        ..religiousReminderPausedUntilMillis =
-            next.pausedUntil?.millisecondsSinceEpoch ?? 0);
+        ..religiousReminderPausedUntilMillis = 0);
       ref.read(appLogServiceProvider).info(
             AppLogCategory.settings,
-            'Religious reminders -> enabled=${next.enabled} '
-            'interval=${next.intervalMinutes}m '
+            'Religious reminders (always on) -> '
+            'interval=${next.effectiveIntervalMinutes}m '
             'type=${next.contentType.name} sound=${next.sound} '
-            'vibration=${next.vibration} '
-            'pausedUntil=${next.pausedUntil?.toIso8601String() ?? 'none'}',
+            'vibration=${next.vibration}',
           );
     }
 
     return [
       _toggleRow(
-        key: const ValueKey('religiousEnabledToggle'),
+        key: const ValueKey('religiousAlwaysOnToggle'),
         icon: Icons.auto_awesome_rounded,
         label: l10n.religiousReminders,
         description: l10n.religiousRemindersDesc,
-        value: model.enabled,
-        onChanged: (v) async {
-          if (v) {
-            try {
-              final ok = await ref
-                  .read(notificationServiceProvider)
-                  .requestPermission();
-              if (!mounted) return;
-              if (!ok) {
-                showTopSnackBar(context, l10n.notificationPermissionNeeded);
-              }
-            } catch (_) {}
-          }
-          await save(model.copyWith(enabled: v));
-        },
+        value: true,
+        enabled: false,
+        onChanged: (_) {},
       ),
-      if (model.enabled) ...[
-        _subhead(l10n.religiousReminderInterval),
-        for (final minutes in [30, 60, 120, 0])
-          _radioRow(
-            key: ValueKey('religiousInterval-$minutes'),
-            icon: Icons.timer_rounded,
-            label: switch (minutes) {
-              0 => l10n.religiousReminderOff,
-              30 => l10n.religiousReminderEvery30,
-              120 => l10n.religiousReminderEvery120,
-              _ => l10n.religiousReminderEvery60,
-            },
-            selected: model.intervalMinutes == minutes,
-            onTap: () => save(model.copyWith(intervalMinutes: minutes)),
-          ),
-        _subhead(l10n.religiousReminderContent),
-        for (final type in ReminderContentType.values)
-          _radioRow(
-            key: ValueKey('religiousContent-${type.name}'),
-            icon: Icons.menu_book_rounded,
-            label: switch (type) {
-              ReminderContentType.salawat => l10n.religiousContentSalawat,
-              ReminderContentType.istighfar => l10n.religiousContentIstighfar,
-              ReminderContentType.dhikr => l10n.religiousContentDhikr,
-              ReminderContentType.hadith => l10n.religiousContentHadith,
-              ReminderContentType.all => l10n.religiousContentAll,
-            },
-            selected: model.contentType == type,
-            onTap: () => save(model.copyWith(contentType: type)),
-          ),
-        const SizedBox(height: 4),
-        _toggleRow(
-          key: const ValueKey('religiousSoundToggle'),
-          icon: Icons.volume_up_rounded,
-          label: l10n.religiousReminderSound,
-          value: model.sound,
-          onChanged: (v) => save(model.copyWith(sound: v)),
+      _subhead(l10n.religiousReminderInterval),
+      for (final minutes in [30, 60, 120])
+        _radioRow(
+          key: ValueKey('religiousInterval-$minutes'),
+          icon: Icons.timer_rounded,
+          label: switch (minutes) {
+            30 => l10n.religiousReminderEvery30,
+            120 => l10n.religiousReminderEvery120,
+            _ => l10n.religiousReminderEvery60,
+          },
+          selected: model.effectiveIntervalMinutes == minutes,
+          onTap: () => save(model.copyWith(intervalMinutes: minutes)),
         ),
-        _toggleRow(
-          key: const ValueKey('religiousVibrationToggle'),
-          icon: Icons.vibration_rounded,
-          label: l10n.religiousReminderVibration,
-          value: model.vibration,
-          onChanged: (v) => save(model.copyWith(vibration: v)),
+      _subhead(l10n.religiousReminderContent),
+      for (final type in ReminderContentType.values)
+        _radioRow(
+          key: ValueKey('religiousContent-${type.name}'),
+          icon: Icons.menu_book_rounded,
+          label: switch (type) {
+            ReminderContentType.salawat => l10n.religiousContentSalawat,
+            ReminderContentType.istighfar => l10n.religiousContentIstighfar,
+            ReminderContentType.dhikr => l10n.religiousContentDhikr,
+            ReminderContentType.hadith => l10n.religiousContentHadith,
+            ReminderContentType.all => l10n.religiousContentAll,
+          },
+          selected: model.contentType == type,
+          onTap: () => save(model.copyWith(contentType: type)),
         ),
-        const SizedBox(height: 4),
-        if (paused) ...[
-          _infoRow(
-            icon: Icons.pause_circle_rounded,
-            label: l10n.religiousReminderPaused,
-            value: TimeOfDay.fromDateTime(model.pausedUntil!).format(context),
-          ),
-          _actionRow(
-            icon: Icons.play_circle_rounded,
-            label: l10n.religiousReminderResume,
-            onTap: () => save(model.copyWith(clearPausedUntil: true)),
-          ),
-        ] else ...[
-          _subhead(l10n.religiousReminderPause),
-          _actionRow(
-            icon: Icons.work_off_rounded,
-            label: l10n.religiousReminderPauseShift,
-            onTap: () {
-              final now = DateTime.now();
-              final db = ref.read(databaseServiceProvider);
-              DateTime? end;
-              for (final offset in [-1, 0, 1]) {
-                final day = DateTime(now.year, now.month, now.day + offset);
-                final key =
-                    '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                final sched = db
-                    .scheduleForWeek(day)
-                    ?.dailySchedules
-                    .where((d) => d.dateKey == key)
-                    .firstOrNull;
-                if (sched == null || !sched.isWorkingDay) continue;
-                final window = shiftWindowFor(
-                    day: day,
-                    startMinutes: sched.startMinutes,
-                    endMinutes: sched.endMinutes);
-                if (window.end.isAfter(now) &&
-                    (end == null || window.end.isBefore(end))) {
-                  end = window.end;
-                }
-              }
-              save(model.copyWith(
-                  pausedUntil: end ??
-                      DateTime(now.year, now.month, now.day, 23, 59, 59)));
-            },
-          ),
-          _actionRow(
-            icon: Icons.pause_circle_rounded,
-            label: l10n.religiousReminderPause1h,
-            onTap: () => save(model.copyWith(
-                pausedUntil: DateTime.now().add(const Duration(hours: 1)))),
-          ),
-          _actionRow(
-            icon: Icons.bedtime_rounded,
-            label: l10n.religiousReminderPauseToday,
-            onTap: () {
-              final now = DateTime.now();
-              save(model.copyWith(
-                  pausedUntil:
-                      DateTime(now.year, now.month, now.day, 23, 59, 59)));
-            },
-          ),
-        ],
-      ],
+      const SizedBox(height: 4),
+      _toggleRow(
+        key: const ValueKey('religiousSoundToggle'),
+        icon: Icons.volume_up_rounded,
+        label: l10n.religiousReminderSound,
+        value: model.sound,
+        onChanged: (v) => save(model.copyWith(sound: v)),
+      ),
+      _toggleRow(
+        key: const ValueKey('religiousVibrationToggle'),
+        icon: Icons.vibration_rounded,
+        label: l10n.religiousReminderVibration,
+        value: model.vibration,
+        onChanged: (v) => save(model.copyWith(vibration: v)),
+      ),
     ];
   }
 
@@ -2377,7 +2303,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(width: 14),
           Expanded(child: _labelAndDescription(label, description)),
           const SizedBox(width: 12),
-          Switch.adaptive(value: value, onChanged: enabled ? onChanged : null),
+          // A disabled switch (e.g. the always-on religious
+          // reminders master) is dimmed so it reads as locked
+          // status, not as a tappable control that ignores taps.
+          Opacity(
+            opacity: enabled ? 1 : 0.55,
+            child: Switch.adaptive(
+                value: value, onChanged: enabled ? onChanged : null),
+          ),
         ],
       ),
     );

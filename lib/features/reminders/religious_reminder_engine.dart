@@ -111,24 +111,19 @@ class _ReligiousReminderEngineState
       await ref.read(settingsProvider.notifier).refreshReminders();
     }
 
-    if (!settings.notificationsEnabled ||
-        !settings.religiousRemindersEnabled ||
-        settings.religiousReminderIntervalMinutes <= 0) {
-      return;
-    }
+    // Always on: no master switch, stored off/paused state or
+    // interval-0 can stop the engine. A legacy interval outside
+    // 30/60/120 resolves to 60. Only the safety deferral above
+    // (active order/navigation) and being outside a shift hold a
+    // due reminder back.
     final now = DateTime.now();
     final model = ReligiousReminderSettings(
-      enabled: true,
-      intervalMinutes: settings.religiousReminderIntervalMinutes,
+      intervalMinutes: settings.effectiveReligiousReminderIntervalMinutes,
       contentType: ReminderContentType.values[settings
           .religiousReminderContentType
           .clamp(0, ReminderContentType.values.length - 1)],
       sound: settings.religiousReminderSound,
       vibration: settings.religiousReminderVibration,
-      pausedUntil: settings.religiousReminderPausedUntilMillis > 0
-          ? DateTime.fromMillisecondsSinceEpoch(
-              settings.religiousReminderPausedUntilMillis)
-          : null,
       lastShownId: settings.religiousReminderLastShownId.isEmpty
           ? null
           : settings.religiousReminderLastShownId,
@@ -160,8 +155,10 @@ class _ReligiousReminderEngineState
       await ref.read(settingsProvider.notifier).update((s) => s
         ..religiousReminderLastShownId = item.id
         ..religiousReminderLastShownAtMillis = now.millisecondsSinceEpoch);
-      log.info(AppLogCategory.notifications,
-          'Religious reminder sent (${item.id}, interval=${model.intervalMinutes}m)');
+      log.info(
+          AppLogCategory.notifications,
+          'Religious reminder sent (${item.id}, '
+          'interval=${model.effectiveIntervalMinutes}m, always on)');
     } catch (e) {
       log.error(AppLogCategory.notifications,
           'Religious reminder send failed (${item.id})',
