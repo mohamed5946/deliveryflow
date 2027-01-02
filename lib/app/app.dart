@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../core/providers.dart';
 import '../core/app_lock/app_lock_gate.dart';
+import '../splash/deliveryflow_splash_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/glass_warmup.dart';
 import '../theme/theme_reveal.dart';
@@ -55,6 +56,7 @@ class DeliveryFlowApp extends ConsumerWidget {
               child: AppLockGate(child: child ?? const SizedBox()),
             ),
           ),
+          const Positioned.fill(child: GeminiSplashFadeOverlay()),
           const Positioned.fill(child: ThemeRevealOverlay()),
           // v27.43: warm glass/blur/shadow paths offscreen after
           // the first frame so the first animation does not stutter.

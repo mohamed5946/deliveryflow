@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/elite_trial.dart';
+import '../../splash/deliveryflow_splash_screen.dart';
 import '../../theme/design_system.dart';
 import 'df_monogram.dart';
-import 'elite_trial_splash_visual.dart';
 
 /// v27.32 splash/entry: the COMBINED DF mark rebuilt to match the
 /// reference video's actual motion (v27.31's instant outline -> solid
@@ -41,19 +41,21 @@ class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key, this.eliteTrial = kEliteTrial});
 
   /// Elite-trial build only (`--dart-define=ELITE_TRIAL=true`):
-  /// swaps in the DF2 kit visual, shortens the entry and allows
-  /// tap-to-skip. Production keeps the exact sequence below.
-  /// Injectable so tests can exercise both modes.
+  /// plays Gemini's DF2 splash exactly as supplied, then hands off
+  /// to the existing DeliveryFlow login/app-lock flow. Gemini's
+  /// Welcome back email/password page is not included. Production
+  /// keeps the exact sequence below. Injectable for tests.
   final bool eliteTrial;
 
   /// Total entry time: EXACTLY 2500ms (draw 1000 + sweep 1000 +
   /// name fade 500). Kept public so tests can assert the budget.
   static const totalDuration = Duration(milliseconds: 2500);
 
-  /// Trial entry budget: the kit's 4.9s choreography compressed to
-  /// 2200ms. Routing, the app-lock gate and the destination are
-  /// unchanged — only the visual and the clock differ.
-  static const trialTotalDuration = Duration(milliseconds: 2200);
+  /// Gemini's exact choreography duration. No shortening.
+  static const trialTotalDuration = Duration(milliseconds: 4900);
+
+  /// Gemini's exact fade into the next screen.
+  static const trialTransitionDuration = Duration(milliseconds: 520);
 
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
@@ -75,27 +77,30 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     context.go('/home');
   }
 
+  void _onGeminiSplashCompleted() {
+    if (_navigated || !mounted) return;
+    // Reveal the existing destination with Gemini's 520ms fade.
+    geminiSplashFadeTrigger.value++;
+    _goHome();
+  }
+
   /// Starts the entry once — and only once — the gate is open.
   void _maybeStart() {
     if (_started || !mounted) return;
     if (!(_gateOpen?.value ?? true)) return;
     _started = true;
+    if (widget.eliteTrial) setState(() {});
     // Reduce-motion: skip the sequence, enter immediately.
     if (MediaQuery.disableAnimationsOf(context)) {
       _goHome();
-    } else {
+    } else if (!widget.eliteTrial) {
       _controller.forward();
     }
+    // Elite trial: DeliveryFlowSplashScreen owns its exact Gemini
+    // controller and starts only when mounted after the gate opens.
   }
 
   void _onGateChanged() => _maybeStart();
-
-  /// Trial-only tap-to-skip, checked at tap time (not build time,
-  /// so the handler is never stale). A no-op in production and
-  /// before the lock gate opens.
-  void _onTap() {
-    if (widget.eliteTrial && _started) _goHome();
-  }
 
   @override
   void initState() {
@@ -142,25 +147,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Near-black background, matching the reference video, so the
     // white D reads exactly like the video at every stage.
     const background = Color(0xFF0A0A0A);
+    if (widget.eliteTrial) {
+      // Lock-first: do not mount Gemini's animation until the gate
+      // is open, so it never plays behind the lock screen.
+      if (!_started || reduceMotion) {
+        return const Scaffold(backgroundColor: Color(0xFF0B0D12));
+      }
+      return DeliveryFlowSplashScreen(
+        key: const ValueKey('geminiExactSplash'),
+        onCompleted: _onGeminiSplashCompleted,
+      );
+    }
     return Scaffold(
-      backgroundColor: widget.eliteTrial
-          ? const Color(0xFF0B0D12)
-          : background,
-      body: GestureDetector(
-        // Trial only: tap skips the intro. Production ignores taps
-        // exactly as before, and a tap before the lock gate opens
-        // never skips (the lock is never bypassed).
-        behavior: HitTestBehavior.opaque,
-        onTap: _onTap,
-        child: AnimatedBuilder(
+      backgroundColor: background,
+      body: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          if (widget.eliteTrial) {
-            return EliteTrialSplashVisual(
-              progress: reduceMotion ? 1.0 : _controller.value,
-              tagline: l10n.workSmarterTagline,
-            );
-          }
           final draw = reduceMotion ? 1.0 : _draw.value;
           final sweep = reduceMotion ? 1.0 : _sweep.value;
           final nameOpacity = reduceMotion ? 1.0 : _name.value;
@@ -204,7 +206,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             ),
           );
         },
-        ),
       ),
     );
   }

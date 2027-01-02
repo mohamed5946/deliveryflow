@@ -1,6 +1,6 @@
-import 'package:deliveryflow/features/onboarding/elite_trial_splash_visual.dart';
 import 'package:deliveryflow/features/registration/invite_api.dart';
 import 'package:deliveryflow/features/registration/invite_entry.dart';
+import 'package:deliveryflow/splash/deliveryflow_splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,7 +56,7 @@ void main() {
     );
   });
 
-  testWidgets('trial splash final logo screenshot evidence', (tester) async {
+  testWidgets('Gemini splash exact frame screenshot evidence', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -65,22 +65,26 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(fontFamily: 'Cairo'),
-        home: const Scaffold(
-          backgroundColor: Color(0xFF071426),
-          body: EliteTrialSplashVisual(progress: 1, tagline: 'DeliveryFlow'),
-        ),
+        home: DeliveryFlowSplashScreen(onCompleted: () {}),
       ),
     );
-    await tester.runAsync(() async {
-      await precacheImage(
-        const AssetImage('assets/branding/deliveryflow_logo.png'),
-        tester.element(find.byType(EliteTrialSplashVisual)),
+
+    final frames = <(int, String)>[
+      (700, 'gemini_splash_0700ms.png'),
+      (1600, 'gemini_splash_1600ms.png'),
+      (2400, 'gemini_splash_2400ms.png'),
+      (3400, 'gemini_splash_3400ms.png'),
+      (4300, 'gemini_splash_4300ms.png'),
+    ];
+    var elapsed = 0;
+    for (final (atMs, file) in frames) {
+      await tester.pump(Duration(milliseconds: atMs - elapsed));
+      elapsed = atMs;
+      await expectLater(
+        find.byType(DeliveryFlowSplashScreen),
+        matchesGoldenFile('goldens/$file'),
       );
-    });
-    await tester.pump(const Duration(milliseconds: 100));
-    await expectLater(
-      find.byType(EliteTrialSplashVisual),
-      matchesGoldenFile('goldens/elite_trial_splash_new_logo.png'),
-    );
+    }
+    await tester.pump(const Duration(milliseconds: 700));
   });
 }

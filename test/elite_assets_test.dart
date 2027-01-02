@@ -20,10 +20,14 @@ void main() {
       expect(kEliteTrial, isFalse);
     });
 
-    test('trial splash budget <= 2.2s, prod stays exactly 2.5s', () {
+    test('trial splash is Gemini exact 4.9s + 520ms, prod stays 2.5s', () {
       expect(
         SplashScreen.trialTotalDuration,
-        lessThanOrEqualTo(const Duration(milliseconds: 2200)),
+        const Duration(milliseconds: 4900),
+      );
+      expect(
+        SplashScreen.trialTransitionDuration,
+        const Duration(milliseconds: 520),
       );
       expect(SplashScreen.totalDuration, const Duration(milliseconds: 2500));
     });
@@ -87,29 +91,34 @@ void main() {
           ),
         );
 
-    testWidgets('trial visual shows and reaches home at 2200ms',
+    testWidgets('Gemini splash exact, no Welcome login, home at 4900ms',
         (tester) async {
       await tester.pumpWidget(app(router(eliteTrial: true)));
       await tester.pump();
-      expect(
-        find.byKey(const ValueKey('eliteTrialDfMark')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('geminiExactSplash')), findsOneWidget);
       expect(find.byKey(const ValueKey('dfMonogram')), findsNothing);
+      expect(find.text('Welcome back.'), findsNothing);
+      expect(find.text('Sign In'), findsNothing);
+      expect(find.text('Sign Up'), findsNothing);
 
-      await tester.pump(const Duration(milliseconds: 2100));
+      await tester.pump(const Duration(milliseconds: 3400));
+      expect(
+          find.text('إدارة السواقين والطلبات والمرتبات بذكاء'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1400));
       expect(find.text('home-screen'), findsNothing);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
       expect(find.text('home-screen'), findsOneWidget);
     });
 
-    testWidgets('tap skips the trial splash', (tester) async {
+    testWidgets('tap does not skip or shorten Gemini splash', (tester) async {
       await tester.pumpWidget(app(router(eliteTrial: true)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tapAt(const Offset(200, 300));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('home-screen'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 4400));
       await tester.pump();
       expect(find.text('home-screen'), findsOneWidget);
     });
@@ -137,7 +146,8 @@ void main() {
 
       gate.value = true;
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 2300));
+      expect(find.byKey(const ValueKey('geminiExactSplash')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 5000));
       await tester.pump();
       expect(find.text('home-screen'), findsOneWidget);
     });
