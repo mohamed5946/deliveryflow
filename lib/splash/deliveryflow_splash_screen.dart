@@ -1,6 +1,51 @@
 import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+/// The font family Gemini's kit actually used for the splash text.
+///
+/// The kit (`DeliveryFlow_DF2_Flutter_Kit_1_ck3r.zip`,
+/// `03_Flutter_Animated_Splash/lib/splash/deliveryflow_splash_screen.dart`)
+/// specifies no `fontFamily` on the wordmark/tagline and bundles no
+/// font file; its README runs the splash in a vanilla `MaterialApp`
+/// with no theme font. So the original font is Flutter Material's
+/// platform-default text family — the `bodyMedium` family the
+/// `RichText`/`Text` inherit there: Roboto on Android (the target
+/// platform), San Francisco on iOS/macOS, Segoe UI on Windows.
+///
+/// DeliveryFlow's app theme is Cairo, so leaving the family unset
+/// here silently substitutes the app font for Gemini's. Pinning the
+/// platform default on the splash text only restores the exact
+/// original; the rest of the app keeps Cairo. No font is bundled or
+/// substituted: on Android this resolves to the device's own system
+/// Roboto, with the system Arabic fallback for the tagline, exactly
+/// as in Gemini's vanilla app.
+String get geminiSplashFontFamily => switch (defaultTargetPlatform) {
+  TargetPlatform.android ||
+  TargetPlatform.fuchsia ||
+  TargetPlatform.linux => 'Roboto',
+  TargetPlatform.iOS => 'CupertinoSystemText',
+  TargetPlatform.macOS => '.AppleSystemUIFont',
+  TargetPlatform.windows => 'Segoe UI',
+};
+
+/// Fallbacks matching Flutter Material's platform defaults (the
+/// Helsinki list on Linux, none elsewhere). Explicitly empty on
+/// Android so no app-theme fallback can leak into the splash; the
+/// operating system's own glyph fallback still applies.
+List<String> get geminiSplashFontFamilyFallback =>
+    defaultTargetPlatform == TargetPlatform.linux
+    ? const <String>[
+        'Ubuntu',
+        'Adwaita Sans',
+        'Cantarell',
+        'DejaVu Sans',
+        'Liberation Sans',
+        'Arial',
+      ]
+    : const <String>[];
 
 /// DeliveryFlow Animated Splash Screen
 /// Exact frame-by-frame choreography:
@@ -127,14 +172,21 @@ class _DeliveryFlowSplashScreenState extends State<DeliveryFlowSplashScreen>
                           offset: Offset(0, 14 * (1.0 - wordIn)),
                           child: RichText(
                             textDirection: TextDirection.ltr,
-                            text: const TextSpan(
+                            text: TextSpan(
                               style: TextStyle(
+                                // Gemini's original platform-default
+                                // family (Roboto on Android), pinned
+                                // so the app's Cairo theme cannot
+                                // substitute into the splash.
+                                fontFamily: geminiSplashFontFamily,
+                                fontFamilyFallback:
+                                    geminiSplashFontFamilyFallback,
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
                                 fontStyle: FontStyle.italic,
                                 letterSpacing: -0.5,
                               ),
-                              children: [
+                              children: const [
                                 TextSpan(
                                   text: 'Delivery',
                                   style: TextStyle(color: Colors.white),
@@ -153,8 +205,13 @@ class _DeliveryFlowSplashScreenState extends State<DeliveryFlowSplashScreen>
                         opacity: (tagIn * (1.0 - textOut)).clamp(0.0, 1.0),
                         child: Text(
                           widget.tagline,
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
+                          style: TextStyle(
+                            // Same pinned Gemini family as the
+                            // wordmark; Arabic glyphs resolve via
+                            // the system fallback, as in the kit.
+                            fontFamily: geminiSplashFontFamily,
+                            fontFamilyFallback: geminiSplashFontFamilyFallback,
+                            color: const Color(0xFF94A3B8),
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),

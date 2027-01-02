@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:deliveryflow/features/registration/invite_api.dart';
 import 'package:deliveryflow/features/registration/invite_entry.dart';
 import 'package:deliveryflow/splash/deliveryflow_splash_screen.dart';
@@ -10,6 +12,7 @@ void main() {
     final loader = FontLoader('Cairo')
       ..addFont(rootBundle.load('assets/fonts/Cairo.ttf'));
     await loader.load();
+    await _loadGeminiSplashFontsForGolden();
   });
 
   testWidgets('invite trial screenshot evidence', (tester) async {
@@ -87,4 +90,41 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 700));
   });
+}
+
+/// Test-harness only: the app bundles no splash font — on Android
+/// the splash resolves to the device system Roboto, with the system
+/// Arabic fallback (Noto Sans Arabic) for the tagline, exactly as
+/// in Gemini's kit. The test environment has neither, so without
+/// this the goldens render Ahem bars/boxes and even shift the logo
+/// (the invisible text still takes layout space). Loading the
+/// Flutter SDK's Roboto italic faces plus the host's Noto Sans
+/// Arabic under the 'Roboto' family makes the frame screenshots
+/// show the real device glyphs. Nothing here ships in the app.
+Future<void> _loadGeminiSplashFontsForGolden() async {
+  Future<ByteData> file(String path) async =>
+      ByteData.sublistView(await File(path).readAsBytes());
+
+  final loader = FontLoader('Roboto');
+  var added = false;
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  if (flutterRoot != null) {
+    for (final name in ['Roboto-BoldItalic.ttf', 'Roboto-BlackItalic.ttf']) {
+      final path = '$flutterRoot/bin/cache/artifacts/material_fonts/$name';
+      if (File(path).existsSync()) {
+        loader.addFont(file(path));
+        added = true;
+      }
+    }
+  }
+  for (final path in [
+    '/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',
+    '/usr/share/fonts/truetype/noto/NotoSansArabic-Medium.ttf',
+  ]) {
+    if (File(path).existsSync()) {
+      loader.addFont(file(path));
+      added = true;
+    }
+  }
+  if (added) await loader.load();
 }

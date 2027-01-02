@@ -6,6 +6,7 @@ import 'package:deliveryflow/features/onboarding/splash_screen.dart';
 import 'package:deliveryflow/features/registration/elite_trial_invite_button.dart';
 import 'package:deliveryflow/features/registration/invite_entry.dart';
 import 'package:deliveryflow/l10n/gen/app_localizations.dart';
+import 'package:deliveryflow/splash/deliveryflow_splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -109,6 +110,50 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
       expect(find.text('home-screen'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Gemini splash text uses original platform font, not app Cairo',
+        (tester) async {
+      // The kit specified no fontFamily and bundled no font, so its
+      // vanilla MaterialApp rendered the platform default (Roboto
+      // on Android). Under DeliveryFlow's Cairo theme the splash
+      // must still pin that family — splash only, app keeps Cairo.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(fontFamily: 'Cairo'),
+          home: DeliveryFlowSplashScreen(onCompleted: () {}),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 3400));
+
+      expect(geminiSplashFontFamily, 'Roboto');
+      final wordmark = tester.widget<RichText>(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText() == 'DeliveryFlow',
+        ),
+      );
+      final wordStyle = (wordmark.text as TextSpan).style!;
+      expect(wordStyle.fontFamily, 'Roboto');
+      expect(wordStyle.fontFamily, isNot('Cairo'));
+      expect(wordStyle.fontFamilyFallback, isEmpty);
+      expect(wordStyle.fontSize, 28);
+      expect(wordStyle.fontWeight, FontWeight.w800);
+      expect(wordStyle.fontStyle, FontStyle.italic);
+
+      final tagline = tester.widget<Text>(
+        find.text('إدارة السواقين والطلبات والمرتبات بذكاء'),
+      );
+      expect(tagline.style!.fontFamily, 'Roboto');
+      expect(tagline.style!.fontFamilyFallback, isEmpty);
+
+      // Only Gemini's Welcome/Sign In/Sign Up page is removed; the
+      // existing login/app-lock flow follows (covered above).
+      expect(find.text('Welcome back.'), findsNothing);
+      expect(find.text('Sign In'), findsNothing);
+      expect(find.text('Sign Up'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 1600));
     });
 
     testWidgets('tap does not skip or shorten Gemini splash', (tester) async {
