@@ -233,13 +233,17 @@ void main() {
         'lib/features/daily_orders/order_entry_screen.dart',
         'lib/features/history/day_orders_screen.dart',
         'lib/features/history/history_screen.dart',
-        'lib/features/profile/profile_screen.dart',
         'lib/features/profile/diagnostics_log_screen.dart',
       ]) {
         final src = File(path).readAsStringSync();
         expect(src, contains('BinEatingDeleteButton'),
             reason: '$path should use the animated delete button');
       }
+      // Clear-all is irreversible, so profile uses the stronger
+      // tactile hold-to-delete instead of the bin animation.
+      final profile =
+          File('lib/features/profile/profile_screen.dart').readAsStringSync();
+      expect(profile, contains('TactileHoldDeleteButton'));
       final hours =
           File('lib/features/dashboard/day_hours_section.dart').readAsStringSync();
       expect(hours, contains('_confirmDelete'));
