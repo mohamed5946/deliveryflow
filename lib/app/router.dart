@@ -25,6 +25,7 @@ import '../features/onboarding/splash_screen.dart';
 import '../features/profile/diagnostics_log_screen.dart';
 import '../features/profile/mart_picker_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/reminders/religious_reminder_engine.dart';
 import '../features/registration/registration_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/weekly_reports/report_screen.dart';
@@ -256,31 +257,31 @@ final routerProvider = Provider<GoRouter>((ref) {
                   // its toggle were removed).
                   child: GlassNavBar(
                     selectedIndex: navigationShell.currentIndex,
-                      onDestinationSelected: (i) {
-                        // v27.31: sync the tab index eagerly on tap
-                        // (post-frame sync in the builder covers
-                        // programmatic goBranch/go navigation too).
-                        currentTabIndexNotifier.value = i;
-                        navigationShell.goBranch(i);
-                      },
-                      icons: [
-                        for (var i = 0; i < _paths.length; i++)
-                          _iconFor(i, false),
-                      ],
-                      selectedIcons: [
-                        for (var i = 0; i < _paths.length; i++)
-                          _iconFor(i, true),
-                      ],
-                      labels: [
-                        for (var i = 0; i < _paths.length; i++)
-                          _labelFor(l10n, i),
-                      ],
-                    ),
+                    onDestinationSelected: (i) {
+                      // v27.31: sync the tab index eagerly on tap
+                      // (post-frame sync in the builder covers
+                      // programmatic goBranch/go navigation too).
+                      currentTabIndexNotifier.value = i;
+                      navigationShell.goBranch(i);
+                    },
+                    icons: [
+                      for (var i = 0; i < _paths.length; i++)
+                        _iconFor(i, false),
+                    ],
+                    selectedIcons: [
+                      for (var i = 0; i < _paths.length; i++) _iconFor(i, true),
+                    ],
+                    labels: [
+                      for (var i = 0; i < _paths.length; i++)
+                        _labelFor(l10n, i),
+                    ],
+                  ),
                 ),
                 // v27.36: continuous foreground auto-sync. Renders
                 // nothing; owns the CloudLiveSync lifecycle for the
                 // whole app session and surfaces its failures loudly.
                 const CloudLiveSyncBootstrapper(),
+                const ReligiousReminderEngine(),
               ],
             ),
           );
@@ -319,6 +320,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           final dateKey = state.uri.queryParameters['date'];
           return OrderEntryScreen(dateKey: dateKey);
         },
+      ),
+      GoRoute(
+        path: '/religious-reminder',
+        builder: (context, state) => ReligiousReminderDetailScreen(
+            itemId: state.uri.queryParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/diagnostics-log',

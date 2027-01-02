@@ -63,7 +63,8 @@ class UserSettings extends HiveObject {
   @HiveField(23)
   String photoPath; // absolute path of the saved profile photo ('', if none)
   @HiveField(24)
-  List<String> readNotificationIds; // completed-order notification ids marked read
+  List<String>
+      readNotificationIds; // completed-order notification ids marked read
   @HiveField(25)
   List<String> dismissedNotificationIds; // swiped-away notification ids
   @HiveField(26)
@@ -180,6 +181,10 @@ class UserSettings extends HiveObject {
   bool religiousReminderVibration;
   @HiveField(62)
   int religiousReminderPausedUntilMillis; // 0 = not paused
+  @HiveField(63)
+  String religiousReminderLastShownId; // '' = none yet
+  @HiveField(64)
+  int religiousReminderLastShownAtMillis; // 0 = none yet
 
   /// True once a mart location has been learned and saved.
   bool get hasMart => martLat != null && martLng != null;
@@ -213,10 +218,9 @@ class UserSettings extends HiveObject {
   /// stored list means Mohamed's defaults (08:00–20:00 = 61,
   /// 20:00–08:00 = 81) — the editor always writes at least one
   /// period, so empty only ever means "never edited".
-  List<OrderPricePeriod> get orderPricePeriods =>
-      orderPricePeriodsJson.isEmpty
-          ? defaultOrderPricePeriods()
-          : decodeOrderPricePeriods(orderPricePeriodsJson);
+  List<OrderPricePeriod> get orderPricePeriods => orderPricePeriodsJson.isEmpty
+      ? defaultOrderPricePeriods()
+      : decodeOrderPricePeriods(orderPricePeriodsJson);
   set orderPricePeriods(List<OrderPricePeriod> v) =>
       orderPricePeriodsJson = encodeOrderPricePeriods(v);
 
@@ -374,9 +378,7 @@ class UserSettings extends HiveObject {
     if (sameInstant.isNotEmpty) {
       for (final i in sameInstant) {
         periods[i] = DistanceBonusPeriod(
-            startMillis: periods[i].startMillis,
-            endMillis: null,
-            tiers: tiers);
+            startMillis: periods[i].startMillis, endMillis: null, tiers: tiers);
       }
     } else {
       for (final i in openIndices) {
@@ -430,8 +432,8 @@ class UserSettings extends HiveObject {
         final start = WeekCalendar.parseDateKey(entry.key);
         periods.add(DistanceBonusPeriod(
           startMillis: startOfDayMillis(entry.key),
-          endMillis: startOfDayMillis(WeekCalendar.dateKey(
-              WeekCalendar.addDays(start, 7))),
+          endMillis: startOfDayMillis(
+              WeekCalendar.dateKey(WeekCalendar.addDays(start, 7))),
           tiers: distanceBonusTiers,
         ));
       }
@@ -502,6 +504,8 @@ class UserSettings extends HiveObject {
     this.religiousReminderSound = false,
     this.religiousReminderVibration = false,
     this.religiousReminderPausedUntilMillis = 0,
+    this.religiousReminderLastShownId = '',
+    this.religiousReminderLastShownAtMillis = 0,
   })  : flatBonusPeriodsJson = flatBonusPeriodsJson ?? '',
         distanceBonusPeriodsJson = distanceBonusPeriodsJson ?? '',
         orderPricePeriodsJson = orderPricePeriodsJson ?? '',
@@ -567,13 +571,15 @@ class UserSettings extends HiveObject {
         'orderPricePeriodsJson': orderPricePeriodsJson,
         'countReturnedAsNormal': countReturnedAsNormal,
         'religiousRemindersEnabled': religiousRemindersEnabled,
-        'religiousReminderIntervalMinutes':
-            religiousReminderIntervalMinutes,
+        'religiousReminderIntervalMinutes': religiousReminderIntervalMinutes,
         'religiousReminderContentType': religiousReminderContentType,
         'religiousReminderSound': religiousReminderSound,
         'religiousReminderVibration': religiousReminderVibration,
         'religiousReminderPausedUntilMillis':
             religiousReminderPausedUntilMillis,
+        'religiousReminderLastShownId': religiousReminderLastShownId,
+        'religiousReminderLastShownAtMillis':
+            religiousReminderLastShownAtMillis,
         'schemaVersion': kSchemaVersion,
       };
 
@@ -621,8 +627,7 @@ class UserSettings extends HiveObject {
             (json['shiftEndReminderEnabled'] as bool?) ?? false,
         developerModeUnlocked:
             (json['developerModeUnlocked'] as bool?) ?? false,
-        distanceBonusEnabled:
-            (json['distanceBonusEnabled'] as bool?) ?? false,
+        distanceBonusEnabled: (json['distanceBonusEnabled'] as bool?) ?? false,
         distanceBonusTier1Km:
             (json['distanceBonusTier1Km'] as num?)?.toDouble() ?? 12,
         distanceBonusTier1Egp:
@@ -635,43 +640,36 @@ class UserSettings extends HiveObject {
             (json['distanceBonusTier3Km'] as num?)?.toDouble() ?? 20,
         distanceBonusTier3Egp:
             (json['distanceBonusTier3Egp'] as num?)?.toDouble() ?? 17,
-        distanceBonusWeekOverrides:
-            (json['distanceBonusWeekOverrides'] as Map?)
-                    ?.map((k, v) => MapEntry(k.toString(), v as bool)) ??
-                {},
-        flatOrderBonusEgp:
-            (json['flatOrderBonusEgp'] as num?)?.toDouble() ?? 0,
+        distanceBonusWeekOverrides: (json['distanceBonusWeekOverrides'] as Map?)
+                ?.map((k, v) => MapEntry(k.toString(), v as bool)) ??
+            {},
+        flatOrderBonusEgp: (json['flatOrderBonusEgp'] as num?)?.toDouble() ?? 0,
         martLat: (json['martLat'] as num?)?.toDouble(),
         martLng: (json['martLng'] as num?)?.toDouble(),
         martObservationCount:
             (json['martObservationCount'] as num?)?.toInt() ?? 0,
         martCandidateLat: (json['martCandidateLat'] as num?)?.toDouble(),
         martCandidateLng: (json['martCandidateLng'] as num?)?.toDouble(),
-        martCandidateCount:
-            (json['martCandidateCount'] as num?)?.toInt() ?? 0,
+        martCandidateCount: (json['martCandidateCount'] as num?)?.toInt() ?? 0,
         martManual: (json['martManual'] as bool?) ?? false,
         timeFormat: (json['timeFormat'] as num?)?.toInt() ?? 0,
-        flatBonusPeriodsJson:
-            (json['flatBonusPeriodsJson'] as String?) ?? '',
+        flatBonusPeriodsJson: (json['flatBonusPeriodsJson'] as String?) ?? '',
         distanceBonusPeriodsJson:
             (json['distanceBonusPeriodsJson'] as String?) ?? '',
-        bonusPeriodsMigrated:
-            (json['bonusPeriodsMigrated'] as bool?) ?? false,
+        bonusPeriodsMigrated: (json['bonusPeriodsMigrated'] as bool?) ?? false,
         appLockEnabled: (json['appLockEnabled'] as bool?) ?? false,
         cloudMigratedUid: json['cloudMigratedUid'] as String?,
         lastOldWeekPurgeMillis:
             (json['lastOldWeekPurgeMillis'] as num?)?.toInt() ?? 0,
         perOrderPricingEnabled:
             (json['perOrderPricingEnabled'] as bool?) ?? false,
-        orderPricePeriodsJson:
-            (json['orderPricePeriodsJson'] as String?) ?? '',
+        orderPricePeriodsJson: (json['orderPricePeriodsJson'] as String?) ?? '',
         countReturnedAsNormal:
             (json['countReturnedAsNormal'] as bool?) ?? false,
         religiousRemindersEnabled:
             (json['religiousRemindersEnabled'] as bool?) ?? false,
         religiousReminderIntervalMinutes:
-            (json['religiousReminderIntervalMinutes'] as num?)?.toInt() ??
-                60,
+            (json['religiousReminderIntervalMinutes'] as num?)?.toInt() ?? 60,
         religiousReminderContentType:
             (json['religiousReminderContentType'] as num?)?.toInt() ?? 4,
         religiousReminderSound:
@@ -679,8 +677,11 @@ class UserSettings extends HiveObject {
         religiousReminderVibration:
             (json['religiousReminderVibration'] as bool?) ?? false,
         religiousReminderPausedUntilMillis:
-            (json['religiousReminderPausedUntilMillis'] as num?)?.toInt() ??
-                0,
+            (json['religiousReminderPausedUntilMillis'] as num?)?.toInt() ?? 0,
+        religiousReminderLastShownId:
+            (json['religiousReminderLastShownId'] as String?) ?? '',
+        religiousReminderLastShownAtMillis:
+            (json['religiousReminderLastShownAtMillis'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -720,8 +721,7 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       dailyFixedPay: (fields[22] as num?)?.toDouble(),
       photoPath: (fields[23] as String?) ?? '',
       readNotificationIds: (fields[24] as List?)?.cast<String>() ?? [],
-      dismissedNotificationIds:
-          (fields[25] as List?)?.cast<String>() ?? [],
+      dismissedNotificationIds: (fields[25] as List?)?.cast<String>() ?? [],
       registered: (fields[26] as bool?) ?? false,
       autoNavMode: (fields[27] as int?) ?? 1,
       shiftEndReminderEnabled: (fields[28] as bool?) ?? false,
@@ -759,13 +759,15 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       religiousReminderSound: (fields[60] as bool?) ?? false,
       religiousReminderVibration: (fields[61] as bool?) ?? false,
       religiousReminderPausedUntilMillis: (fields[62] as int?) ?? 0,
+      religiousReminderLastShownId: (fields[63] as String?) ?? '',
+      religiousReminderLastShownAtMillis: (fields[64] as int?) ?? 0,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserSettings obj) {
     writer
-      ..writeByte(62)
+      ..writeByte(64)
       ..writeByte(0)
       ..write(obj.displayName)
       ..writeByte(1)
@@ -889,7 +891,11 @@ class UserSettingsAdapter extends TypeAdapter<UserSettings> {
       ..writeByte(61)
       ..write(obj.religiousReminderVibration)
       ..writeByte(62)
-      ..write(obj.religiousReminderPausedUntilMillis);
+      ..write(obj.religiousReminderPausedUntilMillis)
+      ..writeByte(63)
+      ..write(obj.religiousReminderLastShownId)
+      ..writeByte(64)
+      ..write(obj.religiousReminderLastShownAtMillis);
   }
 }
 
@@ -1435,11 +1441,9 @@ class OrderEntry extends HiveObject {
   bool get isCounted => status >= 1 && status <= 3;
 
   /// Number of recorded route points (outgoing + return).
-  int get routePointCount =>
-      routeOutLat.length + routeBackLat.length;
+  int get routePointCount => routeOutLat.length + routeBackLat.length;
 
-  bool get hasRoute =>
-      routeOutLat.isNotEmpty || routeBackLat.isNotEmpty;
+  bool get hasRoute => routeOutLat.isNotEmpty || routeBackLat.isNotEmpty;
 
   /// Prefers the OSRM-snapped road path; falls back to raw GPS trail.
   List<double> get displayOutLat =>
@@ -1496,7 +1500,8 @@ class OrderEntry extends HiveObject {
         martArrivedTimeMillis: (json['martArrivedTimeMillis'] as num?)?.toInt(),
         gpsKmOut: (json['gpsKmOut'] as num?)?.toDouble() ?? 0,
         gpsKmBack: (json['gpsKmBack'] as num?)?.toDouble() ?? 0,
-        outgoingDurationSec: (json['outgoingDurationSec'] as num?)?.toInt() ?? 0,
+        outgoingDurationSec:
+            (json['outgoingDurationSec'] as num?)?.toInt() ?? 0,
         returnDurationSec: (json['returnDurationSec'] as num?)?.toInt() ?? 0,
         routeOutLat: (json['routeOutLat'] as List?)
                 ?.map((e) => (e as num).toDouble())
@@ -1726,8 +1731,7 @@ class WorkSession extends HiveObject {
   bool get isActive => status == 0 || status == 1;
   bool get isOnBreak => status == 1;
 
-  int get breakMillis =>
-      breaks.fold<int>(0, (s, b) => s + b.durationMillis);
+  int get breakMillis => breaks.fold<int>(0, (s, b) => s + b.durationMillis);
 
   /// Net working milliseconds for timer sessions.
   int get netMillis {
@@ -1833,8 +1837,7 @@ int effectiveWorkMinutes({
 /// or OFF: it joins the count only at the terminal cancelled
 /// state 5 (and only then, when the setting is ON).
 bool countsForPay(OrderEntry e, bool countReturnedAsNormal) =>
-    e.isCounted ||
-    (countReturnedAsNormal && (e.isReturned || e.isCancelled));
+    e.isCounted || (countReturnedAsNormal && (e.isReturned || e.isCancelled));
 
 /// v27 migration helper: a record's counted total under the
 /// count-on-start rule. Before v27 every created entry incremented the
@@ -1857,8 +1860,7 @@ int recomputedCountedOrders(DailyOrderRecord record) {
 /// entries are born completed (status 3) at the record day's local
 /// noon, so their place in the day's list is stable and the stored
 /// total never changes — each new entry is already inside it.
-List<OrderEntry> countOnlyEntriesForLegacyRemainder(
-    DailyOrderRecord record) {
+List<OrderEntry> countOnlyEntriesForLegacyRemainder(DailyOrderRecord record) {
   final counted = record.entries.where((e) => e.isCounted).length;
   final remainder = record.completedOrders - counted;
   if (remainder <= 0) return const [];
@@ -1898,8 +1900,16 @@ List<OrderEntry> countOnlyEntriesForLegacyRemainder(
 /// only when its return trip finishes (status 5) — terminal-only,
 /// like every other counter. Mirrors [WeeklyReport.totalOrdersAll]
 /// for a single day (without any cloud override).
-({int completed, int inProgress, int pending, int returned, int cancelled, int total, int totalAll}) daySummaryTallies(
-    DailyOrderRecord? record, {bool countReturnedAsNormal = false}) {
+({
+  int completed,
+  int inProgress,
+  int pending,
+  int returned,
+  int cancelled,
+  int total,
+  int totalAll
+}) daySummaryTallies(DailyOrderRecord? record,
+    {bool countReturnedAsNormal = false}) {
   final entries = record?.entries ?? const <OrderEntry>[];
   final counted =
       entries.where((e) => countsForPay(e, countReturnedAsNormal)).length;
@@ -1942,8 +1952,7 @@ List<OrderEntry> filterDayOrders(
     Iterable<OrderEntry> entries, DayOrdersFilter filter) {
   return switch (filter) {
     DayOrdersFilter.all => List<OrderEntry>.of(entries),
-    DayOrdersFilter.completed =>
-      entries.where((e) => e.status == 3).toList(),
+    DayOrdersFilter.completed => entries.where((e) => e.status == 3).toList(),
     DayOrdersFilter.total => entries.where((e) => e.isTerminal).toList(),
   };
 }
@@ -2154,8 +2163,7 @@ class WeeklyReport {
   /// by any single current amount would reintroduce the old bug
   /// (past orders paid at today's rate, deleted bonuses erased,
   /// same-day splits lost).
-  double get totalFlatBonus =>
-      days.fold(0.0, (sum, d) => sum + d.flatBonus);
+  double get totalFlatBonus => days.fold(0.0, (sum, d) => sum + d.flatBonus);
 
   /// THE salary formula (v27.5, extended v27.6) — the single
   /// computation every earnings surface uses (weekly report card,

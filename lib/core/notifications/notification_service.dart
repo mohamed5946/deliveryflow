@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -8,6 +10,7 @@ import '../date_time/week_calendar.dart';
 import '../database/models.dart';
 import '../logging/app_log_service.dart';
 import '../tracking/arrival_notifications.dart';
+import '../../features/reminders/religious_reminders.dart';
 
 /// The Android schedule mode for a reminder: exact (fires on time,
 /// needs the exact-alarm permission) or inexact.
@@ -113,12 +116,33 @@ class NotificationService {
 
   bool _initialized = false;
 
+  /// Religious-reminder tap payloads ('religious:itemId').
+  final StreamController<String> _religiousTaps =
+      StreamController<String>.broadcast();
+  String? _pendingReligiousTap;
+  Stream<String> get religiousTaps => _religiousTaps.stream;
+  String? takePendingReligiousTap() {
+    final v = _pendingReligiousTap;
+    _pendingReligiousTap = null;
+    return v;
+  }
+
+  void _handleReligiousPayload(String? payload) {
+    if (payload == null || !payload.startsWith('religious:')) return;
+    _pendingReligiousTap = payload;
+    if (!_religiousTaps.isClosed) _religiousTaps.add(payload);
+    _log?.info(AppLogCategory.notifications,
+        'Religious reminder tapped (${payload.substring(10)})');
+  }
+
   // Notification IDs (stable ranges)
   static const int _dailyBase = 1000;
   static const int _followUpBase = 2000;
   static const int _scheduleId = 3001;
   static const int _reportId = 3002;
   static const int _shiftEndBase = 4000; // + dayOffset*2 + slot
+  static const int _religiousBase = 5000; // + slot, max 160
+  static const int religiousMaxSlots = 160;
   static const int _testId = 9999;
   static const int _testScheduledId = 9998;
 
@@ -149,7 +173,11 @@ class NotificationService {
       await _plugin.initialize(
         settings,
         onDidReceiveNotificationResponse: (response) {
-          handleArrivalNotificationResponse(response);
+          if ((response.payload ?? '').startsWith('religious:')) {
+            _handleReligiousPayload(response.payload);
+          } else {
+            handleArrivalNotificationResponse(response);
+          }
         },
         onDidReceiveBackgroundNotificationResponse:
             arrivalNotificationResponseBackground,
@@ -184,6 +212,10 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(arrivalsChannel);
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        _handleReligiousPayload(launch?.notificationResponse?.payload);
+      }
     } catch (e) {
       _log?.error(
         AppLogCategory.notifications,
@@ -284,6 +316,70 @@ class NotificationService {
       );
       return false;
     }
+  }
+
+  static String religiousChannelId(
+          {required bool sound, required bool vibration}) =>
+      'deliveryflow_religious_v1_s${sound ? 1 : 0}v${vibration ? 1 : 0}';
+
+  /// Gentle channel: default importance (no heads-up takeover),
+  /// no DND bypass — Android Do Not Disturb and the user's channel
+  /// settings always win. Sound/vibration follow the in-app toggles
+  /// via separate channels because Android freezes channel behaviour.
+  Future<NotificationDetails> _religiousDetails(
+      ReligiousReminderSettings settings) async {
+    final id = religiousChannelId(
+        sound: settings.sound, vibration: settings.vibration);
+    final channel = AndroidNotificationChannel(
+      id,
+      'Religious reminders',
+      description: 'Gentle dhikr and hadith reminders during your shift',
+      importance: Importance.defaultImportance,
+      playSound: settings.sound,
+      enableVibration: settings.vibration,
+    );
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        id,
+        'Religious reminders',
+        channelDescription:
+            'Gentle dhikr and hadith reminders during your shift',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+        playSound: settings.sound,
+        enableVibration: settings.vibration,
+      ),
+    );
+  }
+
+  Future<void> showReligiousReminder({
+    required ReminderItem item,
+    required ReligiousReminderSettings settings,
+  }) async {
+    final details = await _religiousDetails(settings);
+    await _plugin.show(
+      _religiousBase,
+      'تذكير',
+      item.text,
+      details,
+      payload: 'religious:${item.id}',
+    );
+    _log?.info(AppLogCategory.notifications,
+        'Religious reminder shown now (${item.id})');
+  }
+
+  Future<void> cancelReligiousReminders() async {
+    for (var i = 0; i < religiousMaxSlots; i++) {
+      await _plugin.cancel(_religiousBase + i);
+    }
+    _log?.info(AppLogCategory.notifications,
+        'Religious reminders cancelled (deferred/off)');
   }
 
   Future<void> cancelAll() => _plugin.cancelAll();
@@ -427,6 +523,7 @@ class NotificationService {
     required NotificationDetails details,
     required bool exact,
     DateTimeComponents? matchDateTimeComponents,
+    String? payload,
   }) async {
     // v27.2: EVERY attempt is recorded in the diagnostics log — id,
     // target time, mode, success, and on failure the exact exception
@@ -443,6 +540,7 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
       );
       _log?.info(
         AppLogCategory.notifications,
@@ -473,6 +571,7 @@ class NotificationService {
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: matchDateTimeComponents,
+          payload: payload,
         );
         _log?.info(
           AppLogCategory.notifications,
@@ -677,6 +776,70 @@ class NotificationService {
           scheduled++;
         }
       }
+    }
+
+    // Religious reminders during shift windows (next 14 days).
+    // Gentle channel, offline content, rotation without repeats.
+    if (settings.religiousRemindersEnabled &&
+        settings.religiousReminderIntervalMinutes > 0 &&
+        scheduleForDate != null) {
+      final model = ReligiousReminderSettings(
+        enabled: true,
+        intervalMinutes: settings.religiousReminderIntervalMinutes,
+        contentType: ReminderContentType.values[settings
+            .religiousReminderContentType
+            .clamp(0, ReminderContentType.values.length - 1)],
+        sound: settings.religiousReminderSound,
+        vibration: settings.religiousReminderVibration,
+        pausedUntil: settings.religiousReminderPausedUntilMillis > 0
+            ? DateTime.fromMillisecondsSinceEpoch(
+                settings.religiousReminderPausedUntilMillis)
+            : null,
+        lastShownId: settings.religiousReminderLastShownId.isEmpty
+            ? null
+            : settings.religiousReminderLastShownId,
+        lastShownAt: settings.religiousReminderLastShownAtMillis > 0
+            ? DateTime.fromMillisecondsSinceEpoch(
+                settings.religiousReminderLastShownAtMillis)
+            : null,
+      );
+      final windows = <ShiftWindow>[];
+      final today = DateTime.now();
+      for (var i = -1; i < 14; i++) {
+        final day = WeekCalendar.addDays(today, i);
+        final sched = scheduleForDate(WeekCalendar.dateKey(day));
+        if (sched == null || !sched.isWorkingDay) continue;
+        windows.add(shiftWindowFor(
+            day: day,
+            startMinutes: sched.startMinutes,
+            endMinutes: sched.endMinutes));
+      }
+      final planned = const ReligiousReminderScheduler().plan(
+        settings: model,
+        now: DateTime.now(),
+        windows: windows,
+        maxCount: religiousMaxSlots,
+      );
+      final details = await _religiousDetails(model);
+      for (var i = 0; i < planned.length; i++) {
+        final p = planned[i];
+        final when = tz.TZDateTime(tz.local, p.when.year, p.when.month,
+            p.when.day, p.when.hour, p.when.minute, p.when.second);
+        await _zonedScheduleWithFallback(
+          id: _religiousBase + i,
+          title: 'تذكير',
+          body: p.item.text,
+          when: when,
+          details: details,
+          exact: exact,
+          payload: 'religious:${p.item.id}',
+        );
+        scheduled++;
+      }
+      _log?.info(
+          AppLogCategory.notifications,
+          'Religious reminders scheduled: ${planned.length} '
+          'interval=${model.intervalMinutes}m type=${model.contentType.name}');
     }
 
     // Saturday schedule reminder (weekday 6).

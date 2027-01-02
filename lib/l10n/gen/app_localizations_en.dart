@@ -1822,6 +1822,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get religiousReminderPaused => 'Religious reminders are paused';
 
   @override
+  String get religiousReminderOff => 'Off';
+
+  @override
+  String get religiousReminderPauseShift => 'Pause until end of shift';
+
+  @override
+  String get religiousReminderDetailTitle => 'Reminder';
+
+  @override
   String get religiousReminderResume => 'Resume reminders';
 
   @override

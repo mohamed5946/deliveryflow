@@ -657,6 +657,9 @@
   "religiousReminderPause1h": "Pause for 1 hour",
   "religiousReminderPauseToday": "Pause until end of day",
   "religiousReminderPaused": "Religious reminders are paused",
+  "religiousReminderOff": "Off",
+  "religiousReminderPauseShift": "Pause until end of shift",
+  "religiousReminderDetailTitle": "Reminder",
   "religiousReminderResume": "Resume reminders",
   "@updateDownloading": {
     "placeholders": {

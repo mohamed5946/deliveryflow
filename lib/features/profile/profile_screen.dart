@@ -1770,15 +1770,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         label: l10n.religiousReminders,
         description: l10n.religiousRemindersDesc,
         value: model.enabled,
-        onChanged: (v) => save(model.copyWith(enabled: v)),
+        onChanged: (v) async {
+          if (v) {
+            try {
+              final ok = await ref
+                  .read(notificationServiceProvider)
+                  .requestPermission();
+              if (!mounted) return;
+              if (!ok) {
+                showTopSnackBar(context, l10n.notificationPermissionNeeded);
+              }
+            } catch (_) {}
+          }
+          await save(model.copyWith(enabled: v));
+        },
       ),
       if (model.enabled) ...[
         _subhead(l10n.religiousReminderInterval),
-        for (final minutes in [30, 60, 120])
+        for (final minutes in [30, 60, 120, 0])
           _radioRow(
             key: ValueKey('religiousInterval-$minutes'),
             icon: Icons.timer_rounded,
             label: switch (minutes) {
+              0 => l10n.religiousReminderOff,
               30 => l10n.religiousReminderEvery30,
               120 => l10n.religiousReminderEvery120,
               _ => l10n.religiousReminderEvery60,
@@ -1830,6 +1844,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ] else ...[
           _subhead(l10n.religiousReminderPause),
+          _actionRow(
+            icon: Icons.work_off_rounded,
+            label: l10n.religiousReminderPauseShift,
+            onTap: () {
+              final now = DateTime.now();
+              final db = ref.read(databaseServiceProvider);
+              DateTime? end;
+              for (final offset in [-1, 0, 1]) {
+                final day = DateTime(now.year, now.month, now.day + offset);
+                final key =
+                    '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                final sched = db
+                    .scheduleForWeek(day)
+                    ?.dailySchedules
+                    .where((d) => d.dateKey == key)
+                    .firstOrNull;
+                if (sched == null || !sched.isWorkingDay) continue;
+                final window = shiftWindowFor(
+                    day: day,
+                    startMinutes: sched.startMinutes,
+                    endMinutes: sched.endMinutes);
+                if (window.end.isAfter(now) &&
+                    (end == null || window.end.isBefore(end))) {
+                  end = window.end;
+                }
+              }
+              save(model.copyWith(
+                  pausedUntil: end ??
+                      DateTime(now.year, now.month, now.day, 23, 59, 59)));
+            },
+          ),
           _actionRow(
             icon: Icons.pause_circle_rounded,
             label: l10n.religiousReminderPause1h,

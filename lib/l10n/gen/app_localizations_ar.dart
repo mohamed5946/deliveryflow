@@ -1812,6 +1812,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get religiousReminderPaused => 'التذكيرات الدينية متوقفة مؤقتًا';
 
   @override
+  String get religiousReminderOff => 'إيقاف';
+
+  @override
+  String get religiousReminderPauseShift => 'إيقاف لنهاية الشيفت';
+
+  @override
+  String get religiousReminderDetailTitle => 'تذكير';
+
+  @override
   String get religiousReminderResume => 'استئناف التذكيرات';
 
   @override

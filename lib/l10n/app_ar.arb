@@ -602,6 +602,9 @@
   "religiousReminderPause1h": "إيقاف ساعة",
   "religiousReminderPauseToday": "إيقاف لآخر اليوم",
   "religiousReminderPaused": "التذكيرات الدينية متوقفة مؤقتًا",
+  "religiousReminderOff": "إيقاف",
+  "religiousReminderPauseShift": "إيقاف لنهاية الشيفت",
+  "religiousReminderDetailTitle": "تذكير",
   "religiousReminderResume": "استئناف التذكيرات",
   "@updateDownloading": {
     "placeholders": {
