@@ -93,8 +93,7 @@ class DatabaseService {
       // bonuses default 0/off — nothing is calculated until the user
       // explicitly sets/enables one). Mark migrated so a later run
       // never invents a retroactive period for this fresh user.
-      await _settings.put(
-          'user', UserSettings(bonusPeriodsMigrated: true));
+      await _settings.put('user', UserSettings(bonusPeriodsMigrated: true));
     } else if (!settings.bonusPeriodsMigrated) {
       // Pre-existing user: migrate the single stored values to
       // periods starting NOW (first run after the update) — no
@@ -651,12 +650,11 @@ class DatabaseService {
     if (record == null) return;
     final idx = record.entries.indexWhere((e) => e.id == entryId);
     if (idx < 0) return;
-    final wasCounted = countsForPay(
-        record.entries[idx], settings.countReturnedAsNormal);
+    final wasCounted =
+        countsForPay(record.entries[idx], settings.countReturnedAsNormal);
     record.entries.removeAt(idx);
     if (wasCounted) {
-      record.completedOrders =
-          (record.completedOrders - 1).clamp(0, 1 << 30);
+      record.completedOrders = (record.completedOrders - 1).clamp(0, 1 << 30);
     }
     record.updatedAtMillis = DateTime.now().millisecondsSinceEpoch;
     await record.save();
@@ -809,15 +807,12 @@ class DatabaseService {
         '$fromStatus, expected one of $fromStatuses',
       );
     }
-    final wasCounted =
-        countsForPay(entry, settings.countReturnedAsNormal);
+    final wasCounted = countsForPay(entry, settings.countReturnedAsNormal);
     apply?.call(entry);
     entry.status = toStatus;
-    final nowCounted =
-        countsForPay(entry, settings.countReturnedAsNormal);
+    final nowCounted = countsForPay(entry, settings.countReturnedAsNormal);
     if (wasCounted && !nowCounted) {
-      record.completedOrders =
-          (record.completedOrders - 1).clamp(0, 1 << 30);
+      record.completedOrders = (record.completedOrders - 1).clamp(0, 1 << 30);
     } else if (!wasCounted && nowCounted) {
       record.completedOrders = record.completedOrders + 1;
     }
@@ -849,9 +844,8 @@ class DatabaseService {
     final delta = value ? 1 : -1;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final record in _orders.values) {
-      final affected = record.entries
-          .where((e) => e.isReturned || e.isCancelled)
-          .length;
+      final affected =
+          record.entries.where((e) => e.isReturned || e.isCancelled).length;
       if (affected == 0) continue;
       record.completedOrders =
           (record.completedOrders + delta * affected).clamp(0, 1 << 30);
@@ -874,10 +868,11 @@ class DatabaseService {
   Future<void> deleteWeek(String weekStartKey) async {
     final start = WeekCalendar.parseDateKey(weekStartKey);
     for (var i = 0; i < 7; i++) {
-      final key =
-          WeekCalendar.dateKey(WeekCalendar.addDays(start, i));
+      final key = WeekCalendar.dateKey(WeekCalendar.addDays(start, i));
       await _orders.delete(key);
-      final sessionKeys = _sessions.toMap().entries
+      final sessionKeys = _sessions
+          .toMap()
+          .entries
           .where((e) => e.value.dateKey == key)
           .map((e) => e.key)
           .toList();
@@ -922,8 +917,8 @@ class DatabaseService {
         }
       }
     }
-    out.sort((a, b) => b.entry.timestampMillis
-        .compareTo(a.entry.timestampMillis));
+    out.sort(
+        (a, b) => b.entry.timestampMillis.compareTo(a.entry.timestampMillis));
     return out;
   }
 
@@ -1157,8 +1152,7 @@ class DatabaseService {
           breakDurationMinutes:
               (dm['breakDurationMinutes'] as num?)?.toInt() ?? 30,
           notes: (dm['notes'] as String?) ?? '',
-          breakHourStarts:
-              (dm['breakHourStarts'] as List?)?.cast<int>() ?? [],
+          breakHourStarts: (dm['breakHourStarts'] as List?)?.cast<int>() ?? [],
           deletedHourStarts:
               (dm['deletedHourStarts'] as List?)?.cast<int>() ?? [],
         ));
@@ -1352,8 +1346,7 @@ class DatabaseService {
         countedEntries++;
         dayFlatBonus += settings.flatBonusAt(e.bonusInstantMillis);
         if (perOrderPricing) {
-          dayOrderEarnings +=
-              settings.orderPriceAt(e.priceInstantMillis) ?? 0;
+          dayOrderEarnings += settings.orderPriceAt(e.priceInstantMillis) ?? 0;
         }
         if (e.manualBonusEgp > 0) {
           dayManualBonus += e.manualBonusEgp;
@@ -1432,8 +1425,7 @@ class DatabaseService {
     }
 
     final totalHours = totalMinutes / 60.0;
-    final plannedHours =
-        schedule?.totalPlannedHours ?? 0.0;
+    final plannedHours = schedule?.totalPlannedHours ?? 0.0;
 
     double? avgOrders;
     if (workingDaysWithData > 0) {
@@ -1448,7 +1440,8 @@ class DatabaseService {
       if (n > 0) avgOrders = sum / n;
     }
     double? avgHours;
-    if (workingDaysWithData > 0) avgHours = (workingMinutesSum / 60.0) / workingDaysWithData;
+    if (workingDaysWithData > 0)
+      avgHours = (workingMinutesSum / 60.0) / workingDaysWithData;
     double? ordersPerHour;
     if (totalHours > 0) ordersPerHour = totalOrders / totalHours;
 
@@ -1489,8 +1482,7 @@ class DatabaseService {
     b.writeln('Orders: ${r.totalOrdersAll}');
     b.writeln('Hours: ${WeekCalendar.formatHours(r.totalRecordedHours)}');
     if (r.averageOrdersPerWorkingDay != null) {
-      b.writeln(
-          'Avg/day: ${r.averageOrdersPerWorkingDay!.toStringAsFixed(1)}');
+      b.writeln('Avg/day: ${r.averageOrdersPerWorkingDay!.toStringAsFixed(1)}');
     }
     if (r.bestDayKey != null) b.writeln('Best day: ${dayLabel(r.bestDayKey!)}');
     if (r.missingRecordDates.isNotEmpty) {

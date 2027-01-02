@@ -112,8 +112,7 @@ void main() {
       expect(find.text('home-screen'), findsOneWidget);
     });
 
-    testWidgets(
-        'Gemini splash text uses original platform font, not app Cairo',
+    testWidgets('Gemini splash text uses original platform font, not app Cairo',
         (tester) async {
       // The kit specified no fontFamily and bundled no font, so its
       // vanilla MaterialApp rendered the platform default (Roboto

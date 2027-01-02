@@ -23,13 +23,14 @@ import 'package:flutter/services.dart';
 /// Roboto, with the system Arabic fallback for the tagline, exactly
 /// as in Gemini's vanilla app.
 String get geminiSplashFontFamily => switch (defaultTargetPlatform) {
-  TargetPlatform.android ||
-  TargetPlatform.fuchsia ||
-  TargetPlatform.linux => 'Roboto',
-  TargetPlatform.iOS => 'CupertinoSystemText',
-  TargetPlatform.macOS => '.AppleSystemUIFont',
-  TargetPlatform.windows => 'Segoe UI',
-};
+      TargetPlatform.android ||
+      TargetPlatform.fuchsia ||
+      TargetPlatform.linux =>
+        'Roboto',
+      TargetPlatform.iOS => 'CupertinoSystemText',
+      TargetPlatform.macOS => '.AppleSystemUIFont',
+      TargetPlatform.windows => 'Segoe UI',
+    };
 
 /// Fallbacks matching Flutter Material's platform defaults (the
 /// Helsinki list on Linux, none elsewhere). Explicitly empty on
@@ -37,15 +38,15 @@ String get geminiSplashFontFamily => switch (defaultTargetPlatform) {
 /// operating system's own glyph fallback still applies.
 List<String> get geminiSplashFontFamilyFallback =>
     defaultTargetPlatform == TargetPlatform.linux
-    ? const <String>[
-        'Ubuntu',
-        'Adwaita Sans',
-        'Cantarell',
-        'DejaVu Sans',
-        'Liberation Sans',
-        'Arial',
-      ]
-    : const <String>[];
+        ? const <String>[
+            'Ubuntu',
+            'Adwaita Sans',
+            'Cantarell',
+            'DejaVu Sans',
+            'Liberation Sans',
+            'Arial',
+          ]
+        : const <String>[];
 
 /// DeliveryFlow Animated Splash Screen
 /// Exact frame-by-frame choreography:

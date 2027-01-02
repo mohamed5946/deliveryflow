@@ -146,12 +146,12 @@ void main() {
       expect(find.text('نسخة المطور'), findsOneWidget);
     });
 
-    testWidgets('wrong password: error, restart, stays locked',
-        (tester) async {
+    testWidgets('wrong password: error, restart, stays locked', (tester) async {
       await pumpProfile(tester);
       // Main page: only the Developer Mode button; its page holds
       // the gate row.
-      final mainButton = find.byKey(const ValueKey('settingsMain-developerMode'));
+      final mainButton =
+          find.byKey(const ValueKey('settingsMain-developerMode'));
       await tester.ensureVisible(mainButton);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(mainButton);
@@ -198,7 +198,8 @@ void main() {
       // Gated tools live inside the Developer Mode page, never on
       // the settings main page.
       expect(find.text('اختبار إشعار فوري'), findsNothing);
-      final mainButton = find.byKey(const ValueKey('settingsMain-developerMode'));
+      final mainButton =
+          find.byKey(const ValueKey('settingsMain-developerMode'));
       await tester.ensureVisible(mainButton);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(mainButton);

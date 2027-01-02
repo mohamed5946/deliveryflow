@@ -16,8 +16,7 @@ final notificationServiceProvider =
 /// v27.2: diagnostics log. Overridden in main() with the initialized
 /// instance; the default is an uninitialized service whose log calls
 /// are safe no-ops (keeps tests and previews working untouched).
-final appLogServiceProvider =
-    Provider<AppLogService>((ref) => AppLogService());
+final appLogServiceProvider = Provider<AppLogService>((ref) => AppLogService());
 
 /// Bumped whenever records change so report providers refresh.
 final dataVersionProvider = StateProvider<int>((ref) => 0);
@@ -72,8 +71,7 @@ class SettingsNotifier extends StateNotifier<UserSettings> {
         settings: state,
         hasOrderRecord: (k) => _db.orderRecord(k) != null,
         isWorkingDay: (k) {
-          final sched =
-              _db.scheduleForWeek(WeekCalendar.parseDateKey(k));
+          final sched = _db.scheduleForWeek(WeekCalendar.parseDateKey(k));
           if (sched == null) return true;
           for (final d in sched.dailySchedules) {
             if (d.dateKey == k) return d.isWorkingDay;
@@ -81,8 +79,7 @@ class SettingsNotifier extends StateNotifier<UserSettings> {
           return true;
         },
         scheduleForDate: (k) {
-          final sched =
-              _db.scheduleForWeek(WeekCalendar.parseDateKey(k));
+          final sched = _db.scheduleForWeek(WeekCalendar.parseDateKey(k));
           if (sched == null) return null;
           for (final d in sched.dailySchedules) {
             if (d.dateKey == k) return d;

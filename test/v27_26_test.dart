@@ -227,8 +227,7 @@ void main() {
       addTearDown(tester.view.reset);
       await _pumpScreen(tester, const ProfileScreen(), db: db);
       // Theme controls live inside the Appearance button's page.
-      final appearance =
-          find.byKey(const ValueKey('settingsMain-appearance'));
+      final appearance = find.byKey(const ValueKey('settingsMain-appearance'));
       await tester.ensureVisible(appearance);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(appearance);

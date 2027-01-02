@@ -29,8 +29,7 @@ Future<void> pumpScreen(
     ProviderScope(
       overrides: [
         databaseServiceProvider.overrideWithValue(db),
-        notificationServiceProvider
-            .overrideWithValue(NotificationService()),
+        notificationServiceProvider.overrideWithValue(NotificationService()),
       ],
       child: MaterialApp(
         theme: AppTheme.light(),
@@ -60,8 +59,8 @@ void main() {
   late DatabaseService db;
 
   Directory syncTemp(String prefix) {
-    final d = Directory(
-        '/tmp/${prefix}_${DateTime.now().microsecondsSinceEpoch}');
+    final d =
+        Directory('/tmp/${prefix}_${DateTime.now().microsecondsSinceEpoch}');
     d.createSync(recursive: true);
     return d;
   }
@@ -94,8 +93,8 @@ void main() {
       expect(find.text('أضف أوردر'), findsOneWidget);
       expect(find.text('عرض تفاصيل الأسبوع'), findsOneWidget);
       // RTL directionality for Arabic.
-      final dir = tester.widget<Directionality>(
-          find.byType(Directionality).first);
+      final dir =
+          tester.widget<Directionality>(find.byType(Directionality).first);
       expect(dir.textDirection, TextDirection.rtl);
     });
 
@@ -136,8 +135,8 @@ void main() {
     testWidgets('English renders left-to-right', (tester) async {
       await pumpScreen(tester, const DashboardScreen(),
           db: db, locale: const Locale('en'));
-      final dir = tester.widget<Directionality>(
-          find.byType(Directionality).first);
+      final dir =
+          tester.widget<Directionality>(find.byType(Directionality).first);
       expect(dir.textDirection, TextDirection.ltr);
       // Empty-state action button only (quick actions hidden when empty).
       expect(find.text('Record today\'s orders'), findsOneWidget);
@@ -149,15 +148,15 @@ void main() {
       await pumpScreen(tester, const OrderEntryScreen(), db: db);
       expect(find.text('أضف أوردر'), findsOneWidget);
       expect(
-          find.text('لا توجد أوردرات مسجلة — أضف أول أوردر'),
-          findsOneWidget);
+          find.text('لا توجد أوردرات مسجلة — أضف أول أوردر'), findsOneWidget);
     });
 
     // v27: the standalone bulk-count button is gone — «أضف أوردر» now
     // opens a choice sheet, and «تسجيل العدد فقط» leads to the bulk
     // dialog. (Only the choice + dialog opening are driven here; the
     // detailed flow's async path is the skipped test below.)
-    testWidgets('add button opens the choice sheet; count option opens '
+    testWidgets(
+        'add button opens the choice sheet; count option opens '
         'the bulk dialog', (tester) async {
       await pumpScreen(tester, const OrderEntryScreen(), db: db);
       // No standalone count button anymore.
@@ -178,8 +177,8 @@ void main() {
     // and driving the full async path (notification refresh + navigation)
     // hangs in CI's widget-test environment. Skipped until the test gets
     // a mocked notification service.
-    testWidgets('add order creates entry and opens detail screen',
-        skip: true, (tester) async {
+    testWidgets('add order creates entry and opens detail screen', skip: true,
+        (tester) async {
       await pumpScreen(tester, const OrderEntryScreen(), db: db);
       await tester.tap(find.text('أضف أوردر'));
       await tester.pump();
@@ -187,8 +186,8 @@ void main() {
       // Current flow: tapping creates a pending order instantly (no km
       // questions — distances come from GPS tracking) and opens the
       // detail screen so the courier can start the delivery.
-      expect(find.byType(OrderDetailScreen, skipOffstage: false),
-          findsOneWidget);
+      expect(
+          find.byType(OrderDetailScreen, skipOffstage: false), findsOneWidget);
     });
   });
 
@@ -203,8 +202,7 @@ void main() {
       });
       await pumpScreen(tester, const ProfileScreen(), db: db);
       // Theme rows live inside the Appearance button's page.
-      final appearance =
-          find.byKey(const ValueKey('settingsMain-appearance'));
+      final appearance = find.byKey(const ValueKey('settingsMain-appearance'));
       await tester.ensureVisible(appearance);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(appearance);
@@ -270,15 +268,12 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseServiceProvider.overrideWithValue(db),
-        notificationServiceProvider
-            .overrideWithValue(NotificationService()),
+        notificationServiceProvider.overrideWithValue(NotificationService()),
       ],
     );
     addTearDown(container.dispose);
     final first = container.read(routerProvider);
-    container
-        .read(settingsProvider.notifier)
-        .update((s) => s..themeMode = 2);
+    container.read(settingsProvider.notifier).update((s) => s..themeMode = 2);
     final second = container.read(routerProvider);
     expect(identical(first, second), isTrue);
   });

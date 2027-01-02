@@ -794,8 +794,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         index: 0,
                         id: 'accountWork',
                         title: l10n.settingsGroupAccountWork,
-                        children:
-                            _accountWorkButtons(l10n, showManagement),
+                        children: _accountWorkButtons(l10n, showManagement),
                       ),
                       _groupCard(
                         index: 1,
@@ -949,8 +948,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  List<Widget> _accountWorkButtons(
-      AppLocalizations l10n, bool showManagement) {
+  List<Widget> _accountWorkButtons(AppLocalizations l10n, bool showManagement) {
     return [
       // Identity/setup is the fixed profile card above the scroll
       // area, so it is intentionally not duplicated in this group.
@@ -1145,8 +1143,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         id: 'appLock',
         icon: Icons.fingerprint_rounded,
         title: (l) => l.appLock,
-        bodyBuilder: (ctx, ref) => _appLockRows(
-            AppLocalizations.of(ctx), ref.watch(settingsProvider)),
+        bodyBuilder: (ctx, ref) =>
+            _appLockRows(AppLocalizations.of(ctx), ref.watch(settingsProvider)),
       ),
       _detailButton(
         id: 'privacy',

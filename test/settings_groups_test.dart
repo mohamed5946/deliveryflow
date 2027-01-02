@@ -419,8 +419,7 @@ void main() {
     expect(find.text('UPDATES PAGE'), findsOneWidget);
   });
 
-  testWidgets('phone Arabic RTL: main buttons only, golden',
-      (tester) async {
+  testWidgets('phone Arabic RTL: main buttons only, golden', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
