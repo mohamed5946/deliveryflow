@@ -325,6 +325,9 @@ void main() {
         await db.saveSettings(s);
       });
       await pumpProfile(tester);
+      await tester.ensureVisible(find.text('الإشعارات'));
+      await tester.tap(find.text('الإشعارات'));
+      await tester.pumpAndSettle();
 
       final master = find.byKey(const ValueKey('religiousAlwaysOnToggle'));
       expect(master, findsOneWidget);
@@ -372,6 +375,18 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await pumpProfile(tester);
+      await tester.ensureVisible(find.text('الإشعارات'));
+      await tester.tap(find.text('الإشعارات'));
+      await tester.pumpAndSettle();
+      await tapAndWait(
+          tester,
+          find.byKey(const ValueKey('religiousInterval-30')),
+          () => db.settings.religiousReminderIntervalMinutes == 30);
+      Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('المرتب'));
+      await tester.tap(find.text('المرتب'));
+      await tester.pumpAndSettle();
 
       final toggle = find.byKey(const ValueKey('countReturnedAsNormalToggle'));
       expect(toggle, findsOneWidget);
@@ -379,25 +394,27 @@ void main() {
           find.descendant(of: toggle, matching: find.byType(Switch)));
       expect(switchOf().value, isFalse);
 
-      // Diverge provider state from the stored row first, exactly
-      // like any earlier settings change in the real app — this is
-      // the condition under which the switch used to snap back OFF.
-      await tapAndWait(
-          tester,
-          find.byKey(const ValueKey('religiousInterval-30')),
-          () => db.settings.religiousReminderIntervalMinutes == 30);
-
       await tapAndWait(tester, toggle, () => db.settings.countReturnedAsNormal);
       expect(db.settings.countReturnedAsNormal, isTrue);
       expect(switchOf().value, isTrue,
           reason: 'switch must show ON, not snap back OFF');
 
       // Another unrelated settings change must not revert it.
+      Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('الإشعارات'));
+      await tester.tap(find.text('الإشعارات'));
+      await tester.pumpAndSettle();
       await tapAndWait(
           tester,
           find.byKey(const ValueKey('religiousInterval-60')),
           () => db.settings.religiousReminderIntervalMinutes == 60);
       expect(db.settings.countReturnedAsNormal, isTrue);
+      Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('المرتب'));
+      await tester.tap(find.text('المرتب'));
+      await tester.pumpAndSettle();
       expect(switchOf().value, isTrue);
     });
   });
