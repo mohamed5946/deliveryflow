@@ -1775,7 +1775,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get religiousRemindersDesc =>
-      'Always on — cannot be turned off. A gentle reminder during your shift; never while on an order or navigating.';
+      'Always on — cannot be turned off. A gentle reminder while the app is open; never while on an order or navigating.';
 
   @override
   String get religiousReminderInterval => 'How often?';

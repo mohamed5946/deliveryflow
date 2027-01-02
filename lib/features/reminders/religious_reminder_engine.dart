@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/date_time/week_calendar.dart';
 import '../../core/logging/app_log_service.dart';
 import '../../core/providers.dart';
 import '../../core/tracking/delivery_tracking_service.dart';
@@ -12,13 +11,12 @@ import 'religious_reminders.dart';
 
 /// Foreground engine for religious reminders.
 ///
-/// Scheduled notifications (NotificationService.rescheduleAll) cover
-/// the app-closed case during shift windows. This engine covers the
-/// app-open case and enforces the safety rule: a due reminder is
-/// DEFERRED while an order/navigation is active, then sent when the
-/// driver is free again — never interrupting driving. When tracking
-/// starts, pending scheduled religious reminders are cancelled and
-/// rebuilt when it ends, so a scheduled one cannot fire mid-order.
+/// Reminders are NOT bound to shift times and are NOT scheduled
+/// with the OS: they send only while the app is running/open
+/// (first about two minutes after opening, then every selected
+/// interval), and stop when the app is closed/killed. A due
+/// reminder is DEFERRED while an order/navigation is active, then
+/// sent when the driver is free again — never interrupting driving.
 class ReligiousReminderEngine extends ConsumerStatefulWidget {
   const ReligiousReminderEngine({super.key});
 
@@ -31,9 +29,10 @@ class _ReligiousReminderEngineState
     extends ConsumerState<ReligiousReminderEngine> with WidgetsBindingObserver {
   Timer? _timer;
   StreamSubscription<String>? _tapSub;
-  bool _wasTracking = false;
   bool _deferLogged = false;
   bool _sending = false;
+  bool _appOpen = true;
+  final DateTime _appOpenedAt = DateTime.now();
 
   @override
   void initState() {
@@ -59,7 +58,8 @@ class _ReligiousReminderEngineState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _tick();
+    _appOpen = state == AppLifecycleState.resumed;
+    if (_appOpen) _tick();
   }
 
   void _openDetail(String payload) {
@@ -69,25 +69,6 @@ class _ReligiousReminderEngineState
     context.push('/religious-reminder?id=${Uri.encodeQueryComponent(id)}');
   }
 
-  ShiftWindow? _currentShift(DateTime now) {
-    final db = ref.read(databaseServiceProvider);
-    for (final offset in [-1, 0]) {
-      final day = WeekCalendar.addDays(now, offset);
-      final sched = db
-          .scheduleForWeek(day)
-          ?.dailySchedules
-          .where((d) => d.dateKey == WeekCalendar.dateKey(day))
-          .firstOrNull;
-      if (sched == null || !sched.isWorkingDay) continue;
-      final window = shiftWindowFor(
-          day: day,
-          startMinutes: sched.startMinutes,
-          endMinutes: sched.endMinutes);
-      if (window.contains(now)) return window;
-    }
-    return null;
-  }
-
   Future<void> _tick() async {
     if (!mounted || _sending) return;
     final settings = ref.read(settingsProvider);
@@ -95,27 +76,11 @@ class _ReligiousReminderEngineState
     final log = ref.read(appLogServiceProvider);
     final notif = ref.read(notificationServiceProvider);
 
-    if (tracking && !_wasTracking) {
-      _wasTracking = true;
-      // No scheduled religious reminder may fire mid-order/navigation.
-      await notif.cancelReligiousReminders();
-      log.info(AppLogCategory.notifications,
-          'Religious reminders deferred: order/navigation active');
-      return;
-    }
-    if (!tracking && _wasTracking) {
-      _wasTracking = false;
-      _deferLogged = false;
-      // Rebuild the schedule now the driver is free; a due reminder
-      // is then sent by the check below.
-      await ref.read(settingsProvider.notifier).refreshReminders();
-    }
-
-    // Always on: no master switch, stored off/paused state or
-    // interval-0 can stop the engine. A legacy interval outside
-    // 30/60/120 resolves to 60. Only the safety deferral above
-    // (active order/navigation) and being outside a shift hold a
-    // due reminder back.
+    // Always on while the app is open: no master switch, stored
+    // off/paused state or interval-0 can stop the engine, and shift
+    // times are irrelevant. A legacy interval outside 30/60/120
+    // resolves to 60. Only app-closed/backgrounded and the safety
+    // deferral (active order/navigation) hold a reminder back.
     final now = DateTime.now();
     final model = ReligiousReminderSettings(
       intervalMinutes: settings.effectiveReligiousReminderIntervalMinutes,
@@ -136,7 +101,8 @@ class _ReligiousReminderEngineState
     final due = scheduler.shouldShow(
       settings: model,
       now: now,
-      shiftActive: _currentShift(now) != null,
+      appOpenedAt: _appOpenedAt,
+      appOpen: _appOpen,
       activeOrderOrNavigation: tracking,
     );
     if (!due) {

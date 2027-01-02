@@ -154,37 +154,30 @@ void main() {
       expect(UserSettings.fromJson(const {}).religiousRemindersEnabled, isTrue);
     });
 
-    test('scheduler plans and shows with a legacy off interval', () {
+    test('scheduler sends while app open, outside shift, legacy off', () {
       const scheduler = ReligiousReminderScheduler();
-      final window = shiftWindowFor(
-          day: DateTime(2027, 1, 1),
-          startMinutes: 18 * 60,
-          endMinutes: 23 * 60);
-      // Interval 0 was the old "off": it now resolves to 60 and plans.
+      final opened = DateTime(2027, 1, 2, 13, 5);
+      // Interval 0 was the old "off": it now resolves to 60.
       const legacyOff = ReligiousReminderSettings(intervalMinutes: 0);
       expect(legacyOff.effectiveIntervalMinutes, 60);
-      final planned = scheduler.plan(
-        settings: legacyOff,
-        now: DateTime(2027, 1, 1, 18, 5),
-        windows: [window],
-      );
-      expect(planned, isNotEmpty);
+      // Outside shift hours, app open: due ~2 minutes after opening.
       expect(
         scheduler.shouldShow(
           settings: legacyOff,
-          now: DateTime(2027, 1, 1, 19),
-          shiftActive: true,
+          now: opened.add(const Duration(minutes: 2)),
+          appOpenedAt: opened,
+          appOpen: true,
           activeOrderOrNavigation: false,
         ),
         isTrue,
       );
-      // The safety deferral still holds: never mid-order/navigation,
-      // never outside a shift.
+      // Safety deferral and app-closed still hold it back.
       expect(
         scheduler.shouldShow(
           settings: legacyOff,
-          now: DateTime(2027, 1, 1, 19),
-          shiftActive: true,
+          now: opened.add(const Duration(hours: 2)),
+          appOpenedAt: opened,
+          appOpen: true,
           activeOrderOrNavigation: true,
         ),
         isFalse,
@@ -192,8 +185,9 @@ void main() {
       expect(
         scheduler.shouldShow(
           settings: legacyOff,
-          now: DateTime(2027, 1, 1, 19),
-          shiftActive: false,
+          now: opened.add(const Duration(hours: 2)),
+          appOpenedAt: opened,
+          appOpen: false,
           activeOrderOrNavigation: false,
         ),
         isFalse,
@@ -201,8 +195,8 @@ void main() {
     });
 
     test(
-        'rescheduleAll schedules religious reminders even with the '
-        'ordinary notifications switch off and legacy off state', () async {
+        'rescheduleAll schedules NO religious reminders (app-open '
+        'only, never app-closed/shift-bound)', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       // NotificationService.init does this in the app before any
       // rescheduleAll call.
@@ -252,16 +246,12 @@ void main() {
 
       final scheduled =
           calls.where((c) => c.method == 'zonedSchedule').toList();
-      expect(scheduled, isNotEmpty,
-          reason: 'always-on religious reminders must be scheduled');
-      // Every scheduled notification is a religious one (ids 5000+,
-      // payload religious:...) — ordinary reminders stay gated by
-      // the master notifications switch.
-      for (final call in scheduled) {
-        final args = call.arguments as Map;
-        expect(args['id'] as int, greaterThanOrEqualTo(5000));
-        expect(args['payload'] as String, startsWith('religious:'));
-      }
+      // Religious reminders send only from the foreground engine
+      // while the app is open; nothing is OS-scheduled for when the
+      // app is closed, and ordinary reminders stay gated by the
+      // master notifications switch (off here).
+      expect(scheduled, isEmpty,
+          reason: 'no app-closed religious schedule may exist');
     });
   });
 

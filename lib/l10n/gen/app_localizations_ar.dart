@@ -1765,7 +1765,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get religiousRemindersDesc =>
-      'دائمًا مفعّلة ومش بتتقفل. تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.';
+      'دائمًا مفعّلة ومش بتتقفل. تذكير خفيف طول ما البرنامج مفتوح، ومش هيظهر وانت في أوردر أو ملاحة.';
 
   @override
   String get religiousReminderInterval => 'كل قد إيه؟';

@@ -142,7 +142,6 @@ class NotificationService {
   static const int _reportId = 3002;
   static const int _shiftEndBase = 4000; // + dayOffset*2 + slot
   static const int _religiousBase = 5000; // + slot, max 160
-  static const int religiousMaxSlots = 160;
   static const int _testId = 9999;
   static const int _testScheduledId = 9998;
 
@@ -333,7 +332,7 @@ class NotificationService {
     final channel = AndroidNotificationChannel(
       id,
       'Religious reminders',
-      description: 'Gentle dhikr and hadith reminders during your shift',
+      description: 'Gentle dhikr and hadith reminders while the app is open',
       importance: Importance.defaultImportance,
       playSound: settings.sound,
       enableVibration: settings.vibration,
@@ -347,7 +346,7 @@ class NotificationService {
         id,
         'Religious reminders',
         channelDescription:
-            'Gentle dhikr and hadith reminders during your shift',
+            'Gentle dhikr and hadith reminders while the app is open',
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
         category: AndroidNotificationCategory.reminder,
@@ -372,14 +371,6 @@ class NotificationService {
     );
     _log?.info(AppLogCategory.notifications,
         'Religious reminder shown now (${item.id})');
-  }
-
-  Future<void> cancelReligiousReminders() async {
-    for (var i = 0; i < religiousMaxSlots; i++) {
-      await _plugin.cancel(_religiousBase + i);
-    }
-    _log?.info(AppLogCategory.notifications,
-        'Religious reminders cancelled (deferred during order)');
   }
 
   Future<void> cancelAll() => _plugin.cancelAll();
@@ -645,16 +636,16 @@ class NotificationService {
     DailySchedule? Function(String dateKey)? scheduleForDate,
   }) async {
     await cancelAll();
-    // The master notifications switch gates the ordinary reminders
-    // only. Religious reminders are always on and cannot be turned
-    // off, so they are scheduled even when the master switch is
-    // off (the OS notification permission still applies, as with
-    // every notification).
+    // Religious reminders are deliberately NOT scheduled here:
+    // they send only while the app is running/open (foreground
+    // engine), never when it is closed, and are not bound to shift
+    // times. cancelAll() above also clears any religious reminders
+    // an older build scheduled into shift windows.
     if (!settings.notificationsEnabled) {
       _log?.info(
         AppLogCategory.notifications,
         'rescheduleAll: notifications disabled — ordinary reminders '
-        'skipped, always-on religious reminders still scheduled',
+        'skipped; religious reminders send in-app while open',
       );
     }
 
@@ -783,68 +774,6 @@ class NotificationService {
           scheduled++;
         }
       }
-    }
-
-    // Religious reminders during shift windows (next 14 days).
-    // Gentle channel, offline content, rotation without repeats.
-    // ALWAYS ON: scheduled unconditionally — no master switch, no
-    // stored enabled/paused/interval-0 state and not the ordinary
-    // notifications switch can turn them off. A legacy interval
-    // outside 30/60/120 resolves to 60.
-    if (scheduleForDate != null) {
-      final model = ReligiousReminderSettings(
-        intervalMinutes: settings.effectiveReligiousReminderIntervalMinutes,
-        contentType: ReminderContentType.values[settings
-            .religiousReminderContentType
-            .clamp(0, ReminderContentType.values.length - 1)],
-        sound: settings.religiousReminderSound,
-        vibration: settings.religiousReminderVibration,
-        lastShownId: settings.religiousReminderLastShownId.isEmpty
-            ? null
-            : settings.religiousReminderLastShownId,
-        lastShownAt: settings.religiousReminderLastShownAtMillis > 0
-            ? DateTime.fromMillisecondsSinceEpoch(
-                settings.religiousReminderLastShownAtMillis)
-            : null,
-      );
-      final windows = <ShiftWindow>[];
-      final today = DateTime.now();
-      for (var i = -1; i < 14; i++) {
-        final day = WeekCalendar.addDays(today, i);
-        final sched = scheduleForDate(WeekCalendar.dateKey(day));
-        if (sched == null || !sched.isWorkingDay) continue;
-        windows.add(shiftWindowFor(
-            day: day,
-            startMinutes: sched.startMinutes,
-            endMinutes: sched.endMinutes));
-      }
-      final planned = const ReligiousReminderScheduler().plan(
-        settings: model,
-        now: DateTime.now(),
-        windows: windows,
-        maxCount: religiousMaxSlots,
-      );
-      final details = await _religiousDetails(model);
-      for (var i = 0; i < planned.length; i++) {
-        final p = planned[i];
-        final when = tz.TZDateTime(tz.local, p.when.year, p.when.month,
-            p.when.day, p.when.hour, p.when.minute, p.when.second);
-        await _zonedScheduleWithFallback(
-          id: _religiousBase + i,
-          title: 'تذكير',
-          body: p.item.text,
-          when: when,
-          details: details,
-          exact: exact,
-          payload: 'religious:${p.item.id}',
-        );
-        scheduled++;
-      }
-      _log?.info(
-          AppLogCategory.notifications,
-          'Religious reminders scheduled: ${planned.length} '
-          'interval=${model.effectiveIntervalMinutes}m '
-          'type=${model.contentType.name} (always on)');
     }
 
     // Saturday schedule reminder (weekday 6).

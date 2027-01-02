@@ -3416,7 +3416,7 @@ abstract class AppLocalizations {
   /// No description provided for @religiousRemindersDesc.
   ///
   /// In en, this message translates to:
-  /// **'Always on — cannot be turned off. A gentle reminder during your shift; never while on an order or navigating.'**
+  /// **'Always on — cannot be turned off. A gentle reminder while the app is open; never while on an order or navigating.'**
   String get religiousRemindersDesc;
 
   /// No description provided for @religiousReminderInterval.

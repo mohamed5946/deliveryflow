@@ -120,34 +120,6 @@ class ReligiousReminderSettings {
   }
 }
 
-/// One planned shift window (local wall-clock).
-class ShiftWindow {
-  const ShiftWindow(this.start, this.end);
-  final DateTime start;
-  final DateTime end;
-  bool contains(DateTime t) => !t.isBefore(start) && t.isBefore(end);
-}
-
-/// Builds the shift window for a schedule day. Overnight shifts
-/// (end <= start) end on the following day.
-ShiftWindow shiftWindowFor({
-  required DateTime day,
-  required int startMinutes,
-  required int endMinutes,
-}) {
-  final base = DateTime(day.year, day.month, day.day);
-  final start = base.add(Duration(minutes: startMinutes));
-  var end = base.add(Duration(minutes: endMinutes));
-  if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
-  return ShiftWindow(start, end);
-}
-
-class PlannedReligiousReminder {
-  const PlannedReligiousReminder(this.when, this.item);
-  final DateTime when;
-  final ReminderItem item;
-}
-
 class ReligiousReminderScheduler {
   const ReligiousReminderScheduler();
 
@@ -161,22 +133,37 @@ class ReligiousReminderScheduler {
             item.type == settings.contentType;
       }).toList();
 
+  /// First due instant for this app-open session. The first
+  /// reminder lands about two minutes after opening, unless one was
+  /// shown recently enough that the selected interval has not yet
+  /// elapsed (reopening quickly must not spam). Shift times play no
+  /// part at all.
+  DateTime nextDue({
+    required ReligiousReminderSettings settings,
+    required DateTime appOpenedAt,
+  }) {
+    var due = appOpenedAt.add(const Duration(minutes: 2));
+    final last = settings.lastShownAt;
+    if (last != null) {
+      final afterLast =
+          last.add(Duration(minutes: settings.effectiveIntervalMinutes));
+      if (afterLast.isAfter(due)) due = afterLast;
+    }
+    return due;
+  }
+
   bool shouldShow({
     required ReligiousReminderSettings settings,
     required DateTime now,
-    required bool shiftActive,
+    required DateTime appOpenedAt,
+    required bool appOpen,
     required bool activeOrderOrNavigation,
   }) {
-    // Always on: only the safety deferral (active order/navigation)
-    // and being outside a shift hold a reminder back — there is no
-    // off or pause state to check.
-    if (!shiftActive || activeOrderOrNavigation) {
-      return false;
-    }
-    final last = settings.lastShownAt;
-    if (last == null) return true;
-    return !now.isBefore(
-        last.add(Duration(minutes: settings.effectiveIntervalMinutes)));
+    // Always on while the app is open: no shift window, no off or
+    // pause state. Only app-closed/backgrounded and the safety
+    // deferral (active order/navigation) hold a reminder back.
+    if (!appOpen || activeOrderOrNavigation) return false;
+    return !now.isBefore(nextDue(settings: settings, appOpenedAt: appOpenedAt));
   }
 
   ReminderItem? nextItem(ReligiousReminderSettings settings) {
@@ -185,48 +172,5 @@ class ReligiousReminderScheduler {
     final lastIndex =
         pool.indexWhere((item) => item.id == settings.lastShownId);
     return pool[(lastIndex + 1) % pool.length];
-  }
-
-  /// Future due instants inside [windows], rotating content with no
-  /// immediate repeat. The first reminder of a shift lands one interval
-  /// after the later of (shift start, last shown); when the driver is
-  /// already mid-shift and nothing was ever shown, the first one is
-  /// due shortly after [now] so the always-on reminders actually send.
-  List<PlannedReligiousReminder> plan({
-    required ReligiousReminderSettings settings,
-    required DateTime now,
-    required List<ShiftWindow> windows,
-    int maxCount = 160,
-  }) {
-    final pool = poolFor(settings);
-    if (pool.isEmpty) return const [];
-    final interval = Duration(minutes: settings.effectiveIntervalMinutes);
-    var cursorId = settings.lastShownId;
-    final planned = <PlannedReligiousReminder>[];
-    final sorted = [...windows]..sort((a, b) => a.start.compareTo(b.start));
-    DateTime? previousDue = settings.lastShownAt;
-    for (final window in sorted) {
-      if (!window.end.isAfter(now)) continue;
-      var due = window.start.add(interval);
-      if (previousDue != null) {
-        final afterLast = previousDue.add(interval);
-        if (afterLast.isAfter(due)) due = afterLast;
-      } else if (window.contains(now)) {
-        final soon = now.add(const Duration(minutes: 2));
-        if (soon.isBefore(due)) due = soon;
-      }
-      while (due.isBefore(window.end) && planned.length < maxCount) {
-        if (due.isAfter(now)) {
-          final idx = pool.indexWhere((i) => i.id == cursorId);
-          final item = pool[(idx + 1) % pool.length];
-          planned.add(PlannedReligiousReminder(due, item));
-          cursorId = item.id;
-        }
-        previousDue = due;
-        due = due.add(interval);
-      }
-      if (planned.length >= maxCount) break;
-    }
-    return planned;
   }
 }

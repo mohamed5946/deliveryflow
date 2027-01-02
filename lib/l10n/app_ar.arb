@@ -586,7 +586,7 @@
   "cloudAccountLabel": "حساب السحابة",
   "managementLabel": "الإدارة",
   "religiousReminders": "التذكيرات الدينية",
-  "religiousRemindersDesc": "دائمًا مفعّلة ومش بتتقفل. تذكير خفيف أثناء الشغل، ومش هيظهر وانت في أوردر أو ملاحة.",
+  "religiousRemindersDesc": "دائمًا مفعّلة ومش بتتقفل. تذكير خفيف طول ما البرنامج مفتوح، ومش هيظهر وانت في أوردر أو ملاحة.",
   "religiousReminderInterval": "كل قد إيه؟",
   "religiousReminderEvery30": "كل 30 دقيقة",
   "religiousReminderEvery60": "كل ساعة",
